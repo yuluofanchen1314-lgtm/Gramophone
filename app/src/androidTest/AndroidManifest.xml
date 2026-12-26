@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Invoked explicitly, never as part of the ordinary connected test suite. -->
+    <instrumentation
+        android:name="org.akanework.gramophone.PlaybackProbe"
+        android:targetPackage="local.personal.gramophone.debug" />
+</manifest>

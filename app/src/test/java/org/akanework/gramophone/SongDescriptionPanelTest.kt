@@ -67,9 +67,11 @@ class SongDescriptionPanelTest {
         val root = ConstraintLayout(context)
         LayoutInflater.from(context).inflate(R.layout.full_player, root, true)
         val prefs = context.getSharedPreferences("test", Context.MODE_PRIVATE)
-        val controller = SongDescriptionPanel(root, this, prefs) { false }
+        var details = 0
+        val controller = SongDescriptionPanel(root, this, prefs, expanded = { true }) { details++ }
+        val cover = root.findViewById<View>(R.id.full_sheet_cover)!!
         val button = root.findViewById<View>(R.id.description_toggle)!!
-        val panel = root.findViewById<View>(R.id.description_panel)!!
+        val panel = root.findViewById<android.widget.ScrollView>(R.id.description_panel)!!
         val body = root.findViewById<TextView>(R.id.description_body)!!
         val timer = root.findViewById<View>(R.id.timer)!!
         assertFalse(button.isVisible)
@@ -89,7 +91,17 @@ class SongDescriptionPanelTest {
         assertTrue(button.isVisible)
         assertFalse(panel.isVisible)
         assertEquals("第一首", body.text.toString())
+        assertTrue(cover.performLongClick())
+        assertEquals(1, details)
+        assertFalse(controller.reading)
+        assertTrue(cover.performClick())
+        assertTrue(panel.isVisible)
+        assertTrue(controller.reading)
+        assertTrue(panel.getChildAt(0).performClick())
+        assertFalse(controller.reading)
+        assertEquals(1, details)
         button.performClick()
+        assertTrue(controller.reading)
         assertTrue(panel.isVisible)
         val density = context.resources.displayMetrics.density
         fun exact(dp: Int) = View.MeasureSpec.makeMeasureSpec((dp * density).toInt(), View.MeasureSpec.EXACTLY)
@@ -109,9 +121,15 @@ class SongDescriptionPanelTest {
         assertFalse(panel.isVisible)
         assertFalse(button.isVisible)
         assertEquals("", body.text.toString())
+        cover.performClick()
+        assertEquals(2, details)
+        assertFalse(controller.reading)
         prefs.edit().putBoolean(DescriptionSettings.ENABLED, false).apply()
         controller.bind(media("甲"))
         finishReading()
         assertFalse(button.isVisible)
+        cover.performClick()
+        assertEquals(3, details)
+        assertFalse(controller.reading)
     }
 }

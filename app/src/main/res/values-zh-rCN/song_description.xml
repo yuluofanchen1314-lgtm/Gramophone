@@ -3,7 +3,8 @@
     <string name="song_description">歌曲简介</string>
     <string name="description_cover">返回封面</string>
     <string name="description_enabled">显示歌曲简介</string>
-    <string name="description_enabled_summary">自动读取歌曲同目录的简介 TXT。找到后，点播放页的书本图标即可阅读。</string>
+    <string name="description_enabled_summary">自动读取歌曲同目录的简介 TXT。点封面或书本阅读，点简介返回封面。</string>
+    <string name="description_cover_actions">专辑封面，点按阅读简介，长按查看详情</string>
     <string name="description_clean">整理简介文字</string>
     <string name="description_clean_summary">隐藏重复标题和已知酷我推广语，合并多余空行。保留原始文件。</string>
     <string name="description_folders">简介文件夹授权</string>

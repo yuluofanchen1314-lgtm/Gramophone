@@ -297,9 +297,15 @@ class FullBottomSheet
         bottomSheetPlaylistButton = findViewById(R.id.playlist)
         bottomSheetLyricButton = findViewById(R.id.lyrics)
         bottomSheetFullQualityDetails = findViewById(R.id.quality_details)
-        descriptionPanel = SongDescriptionPanel(this, activity.lifecycleScope, prefs) {
-            activity.playerBottomSheet.visibleAndExpanded
-        }
+        descriptionPanel = SongDescriptionPanel(
+            this, activity.lifecycleScope, prefs,
+            expanded = { activity.playerBottomSheet.visibleAndExpanded },
+            openDetails = {
+                activity.startFragment(DetailDialogFragment()) {
+                    putString("Id", instance?.currentMediaItem?.mediaId)
+                }
+            }
+        )
         refreshSettings(null)
         prefs.registerOnSharedPreferenceChangeListener(this)
         activity.controllerViewModel.customCommandListeners.addCallback(activity.lifecycle) { _, command, _ ->
@@ -354,12 +360,6 @@ class FullBottomSheet
             it.strokeWidth = seekBarProgressStrokeWidth
             it.transitionEnabled = true
             it.animate = false
-        }
-
-        bottomSheetFullCover.setOnClickListener {
-            activity.startFragment(DetailDialogFragment()) {
-                putString("Id", instance?.currentMediaItem?.mediaId)
-            }
         }
 
         bottomSheetFullTitle.setOnClickListener {

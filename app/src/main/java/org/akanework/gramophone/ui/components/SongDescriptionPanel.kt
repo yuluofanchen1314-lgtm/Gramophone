@@ -31,7 +31,8 @@ internal class SongDescriptionPanel(
     private val root: View,
     private val scope: CoroutineScope,
     private val prefs: SharedPreferences,
-    private val expanded: () -> Boolean
+    private val expanded: () -> Boolean,
+    private val openDetails: () -> Unit
 ) {
     private val context = root.context
     private val reader = SongDescriptionReader(context)
@@ -43,23 +44,41 @@ internal class SongDescriptionPanel(
     private val coverAccessibility = cover.importantForAccessibility
     private var job: Job? = null
     private var suggestFolder = false
+    private var pendingCoverTap = false
     var reading = false
         private set
 
     init {
         toggle.setOnClickListener { show(!reading, animate = true) }
-        // Keep scrolling long notes from dragging the whole player down.
+        cover.setOnClickListener {
+            when {
+                toggle.isVisible -> show(true, animate = true)
+                job?.isActive == true -> pendingCoverTap = true
+                else -> openDetails()
+            }
+        }
+        cover.setOnLongClickListener {
+            pendingCoverTap = false
+            openDetails()
+            true
+        }
+
+        // A drag lets ScrollView intercept and cancel the child's click. Only block
+        // ancestors above ScrollView so the bottom sheet doesn't steal the gesture.
+        val content = panel.getChildAt(0)
+        content.setOnClickListener { if (reading) close() }
         @SuppressLint("ClickableViewAccessibility")
-        panel.setOnTouchListener { view, event ->
+        content.setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_DOWN &&
-                (view.canScrollVertically(1) || view.canScrollVertically(-1))
-            ) view.parent.requestDisallowInterceptTouchEvent(true)
+                (panel.canScrollVertically(1) || panel.canScrollVertically(-1))
+            ) panel.parent.requestDisallowInterceptTouchEvent(true)
             false
         }
     }
 
     fun stop() {
         job?.cancel()
+        pendingCoverTap = false
         suggestFolder = false
     }
 
@@ -68,6 +87,7 @@ internal class SongDescriptionPanel(
         val reopen = reading
         show(false, animate = false)
         toggle.isVisible = false
+        cover.contentDescription = context.getString(R.string.details)
         body.text = ""
         panel.scrollTo(0, 0)
         val song = item?.getFile() ?: return
@@ -80,14 +100,17 @@ internal class SongDescriptionPanel(
             val text = withContext(Dispatchers.IO) {
                 reader.read(song, metadata.title?.toString(), metadata.artist?.toString(), clean, trees)
             }
+            val tapped = pendingCoverTap && root.isShown && expanded()
+            pendingCoverTap = false
             if (text == null) {
                 reading = false
                 suggestFolder = trees.isEmpty()
-                maybeHint()
+                if (tapped) openDetails() else maybeHint()
             } else {
                 body.text = text
                 toggle.isVisible = true
-                show(reading, animate = false)
+                cover.contentDescription = context.getString(R.string.description_cover_actions)
+                show(reading || tapped, animate = tapped)
             }
         }
     }
