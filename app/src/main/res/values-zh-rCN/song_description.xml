@@ -21,4 +21,10 @@
     <string name="description_local_only">请选择手机内部存储或 SD 卡上的音乐文件夹。</string>
     <string name="description_hint">有歌曲简介 TXT？可在播放器界面设置中授权音乐文件夹。</string>
     <string name="description_settings">去设置</string>
+    <string name="badge_cover">封面</string>
+    <string name="badge_lyrics">歌词</string>
+    <string name="badge_notes">简介</string>
+    <string name="badge_found">有%1$s</string>
+    <string name="badge_missing">未找到%1$s</string>
+    <string name="badge_unknown">%1$s未确认</string>
 </resources>

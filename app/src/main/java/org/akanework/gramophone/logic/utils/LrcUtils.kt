@@ -31,7 +31,10 @@ import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import org.akanework.gramophone.logic.queryWithPending
 import org.akanework.gramophone.logic.utils.SemanticLyrics.SyncedLyrics
 import org.nift4.mediastorecompat.MediaStoreCompat
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 
 object LrcUtils {
 
@@ -185,20 +188,21 @@ object LrcUtils {
         context: Context,
         musicFile: File?,
         audioMimeType: String?,
-        parserOptions: LrcParserOptions
+        parserOptions: LrcParserOptions,
+        limitBytes: Int? = null
     ): SemanticLyrics? {
         if (!Flags.MEDIASTORE_IO) {
             return loadTextFile(
                 musicFile?.let { File(it.parentFile, it.nameWithoutExtension + ".ttml") },
-                parserOptions.errorText
+                parserOptions.errorText, limitBytes
             )?.let { parseLyrics(it, audioMimeType, parserOptions, LyricFormat.TTML) }
                 ?: loadTextFile(
                     musicFile?.let { File(it.parentFile, it.nameWithoutExtension + ".srt") },
-                    parserOptions.errorText
+                    parserOptions.errorText, limitBytes
                 )?.let { parseLyrics(it, audioMimeType, parserOptions, LyricFormat.SRT) }
                 ?: loadTextFile(
                     musicFile?.let { File(it.parentFile, it.nameWithoutExtension + ".lrc") },
-                    parserOptions.errorText
+                    parserOptions.errorText, limitBytes
                 )?.let { parseLyrics(it, audioMimeType, parserOptions, LyricFormat.LRC) }
         }
         if (musicFile == null) return null
@@ -224,7 +228,7 @@ object LrcUtils {
             val id = loaded[format] ?: return@forEach
             loadTextFile(context, ContentUris.withAppendedId(
                 MediaStoreCompat.FILES_EXTERNAL_CONTENT_URI, id),
-                parserOptions.errorText
+                parserOptions.errorText, limitBytes
             )?.let {
                 return parseLyrics(it, audioMimeType, parserOptions, format)
             }
@@ -232,25 +236,38 @@ object LrcUtils {
         return null
     }
 
-    private fun loadTextFile(context: Context, lrcFile: Uri, errorText: String?): String? {
+    private fun readLyrics(stream: InputStream, limitBytes: Int?): String {
+        if (limitBytes == null) return decodeLyrics(stream.readBytes())
+        val result = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = stream.read(buffer)
+            if (count <= 0) break
+            if (result.size() + count > limitBytes) throw IOException("Lyrics exceed inspection limit")
+            result.write(buffer, 0, count)
+        }
+        return decodeLyrics(result.toByteArray())
+    }
+
+    private fun loadTextFile(context: Context, lrcFile: Uri, errorText: String?, limitBytes: Int?): String? {
         return try {
-            context.contentResolver.openInputStream(lrcFile)!!.use {
-                decodeLyrics(it.readBytes())
-            }
+            context.contentResolver.openInputStream(lrcFile)!!.use { readLyrics(it, limitBytes) }
         } catch (e: Exception) {
+            if (limitBytes != null) throw e
             Log.e(TAG, Log.getThrowableString(e)!!)
-            return errorText
+            errorText
         }
     }
 
-    private fun loadTextFile(lrcFile: File?, errorText: String?): String? {
+    private fun loadTextFile(lrcFile: File?, errorText: String?, limitBytes: Int?): String? {
         return try {
             if (lrcFile?.exists() == true)
-                decodeLyrics(lrcFile.readBytes())
+                lrcFile.inputStream().use { readLyrics(it, limitBytes) }
             else null
         } catch (e: Exception) {
+            if (limitBytes != null) throw e
             Log.e(TAG, Log.getThrowableString(e)!!)
-            return errorText
+            errorText
         }
     }
 }

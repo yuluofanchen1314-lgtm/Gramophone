@@ -126,6 +126,7 @@ class MainActivity : BaseActivity() {
 
     // Import our viewModels.
     val controllerViewModel: MediaControllerViewModel by viewModels()
+    internal val songStatuses by lazy { org.akanework.gramophone.logic.utils.SongStatusReader(this) }
     val startingActivity =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
 

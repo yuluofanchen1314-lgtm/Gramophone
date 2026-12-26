@@ -44,6 +44,8 @@ import org.akanework.gramophone.logic.gramophoneApplication
 import org.akanework.gramophone.logic.requireMediaStoreId
 import org.akanework.gramophone.logic.setMediaItemsSeamlessly
 import org.akanework.gramophone.logic.ui.MyRecyclerView
+import org.akanework.gramophone.logic.utils.SongStatusReader
+import org.akanework.gramophone.ui.MainActivity
 import org.akanework.gramophone.ui.MediaControllerViewModel
 import org.akanework.gramophone.ui.SongPickerActivity
 import org.akanework.gramophone.ui.components.NowPlayingDrawable
@@ -94,6 +96,14 @@ class SongAdapter(
 
     init {
         lateInit()
+    }
+
+    private val statuses by lazy {
+        (context as? MainActivity)?.songStatuses ?: SongStatusReader(context)
+    }
+
+    override fun bindCover(holder: ViewHolder, item: MediaItem) {
+        holder.badges.bind(item, statuses, holder.songCover, defaultCover)
     }
 
     fun getSongList() = list?.second ?: emptyList()

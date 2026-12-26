@@ -21,4 +21,10 @@
     <string name="description_local_only">Choose a folder on internal storage or an SD card.</string>
     <string name="description_hint">Have TXT song notes? Allow access to your music folder in player settings.</string>
     <string name="description_settings">Settings</string>
+    <string name="badge_cover">Art</string>
+    <string name="badge_lyrics">Lyrics</string>
+    <string name="badge_notes">Notes</string>
+    <string name="badge_found">%1$s available</string>
+    <string name="badge_missing">%1$s not found</string>
+    <string name="badge_unknown">%1$s unconfirmed</string>
 </resources>

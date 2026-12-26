@@ -70,6 +70,7 @@ import org.akanework.gramophone.logic.utils.flows.PauseManagingSharedFlow.Compan
 import org.akanework.gramophone.logic.utils.flows.repeatPausingWithLifecycle
 import org.akanework.gramophone.ui.MainActivity
 import org.akanework.gramophone.ui.components.CustomGridLayoutManager
+import org.akanework.gramophone.ui.components.SongResourceBadges
 import org.akanework.gramophone.ui.components.NowPlayingDrawable
 import org.akanework.gramophone.ui.fragments.AdapterFragment
 import org.akanework.gramophone.ui.getAdapterType
@@ -284,6 +285,7 @@ abstract class BaseAdapter<T : Any>(
         view: View,
     ) : RecyclerView.ViewHolder(view) {
         val songCover: ImageView = view.findViewById(R.id.cover)
+        internal val badges: SongResourceBadges = view.findViewById(R.id.song_resource_badges)
         val nowPlaying: ImageView = view.findViewById(R.id.now_playing)
         val title: TextView = view.findViewById(R.id.title)
         val subTitle: TextView = view.findViewById(R.id.artist)
@@ -360,11 +362,7 @@ abstract class BaseAdapter<T : Any>(
         }
         holder.title.text = titleOf(item) ?: virtualTitleOf(item)
         holder.subTitle.text = subTitleOf(item)
-        holder.songCover.load(coverOf(item)) {
-            placeholderScaleToFit(defaultCover)
-            crossfade(true)
-            error(defaultCover)
-        }
+        bindCover(holder, item)
         holder.itemView.setOnClickListener {
             val pos = holder.bindingAdapterPosition
             if (pos != RecyclerView.NO_POSITION && pos < getItemCount())
@@ -432,6 +430,7 @@ abstract class BaseAdapter<T : Any>(
         (holder.nowPlaying.drawable as? NowPlayingDrawable?)?.level2Done = null
         holder.nowPlaying.setImageDrawable(null)
         holder.nowPlaying.visibility = View.GONE
+        holder.badges.clear()
         holder.songCover.dispose()
         super.onViewRecycled(holder)
     }
@@ -483,6 +482,15 @@ abstract class BaseAdapter<T : Any>(
                 R.plurals.songs, s, s
             )
         } else "null"
+    }
+
+    protected open fun bindCover(holder: ViewHolder, item: T) {
+        holder.badges.clear()
+        holder.songCover.load(coverOf(item)) {
+            placeholderScaleToFit(defaultCover)
+            crossfade(true)
+            error(defaultCover)
+        }
     }
 
     protected open fun coverOf(item: T): Uri? {

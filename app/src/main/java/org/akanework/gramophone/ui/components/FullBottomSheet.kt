@@ -882,6 +882,7 @@ class FullBottomSheet
 
     fun onStop() {
         descriptionPanel.stop()
+        activity.songStatuses.refresh()
         pqs?.dismiss()
         runnableRunning = false
     }
@@ -1484,6 +1485,7 @@ class FullBottomSheet
     }
 
     internal fun refreshSongResources() {
+        activity.songStatuses.refresh()
         descriptionPanel.stop()
         if (isAttachedToWindow) bindArtwork(instance?.currentMediaItem)
     }

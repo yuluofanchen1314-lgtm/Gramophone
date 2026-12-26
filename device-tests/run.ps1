@@ -125,7 +125,7 @@ try {
     if ($LASTEXITCODE -or !$started) { throw 'Instrumentation did not start' }
     $lines = Get-Content -LiteralPath $log
     foreach ($line in $lines) {
-        if ($line -match '^FRAME (cover|reading|description|end|before|after|failure)$') {
+        if ($line -match '^FRAME (resources|cover|reading|description|end|before|after|failure)$') {
             $name = $Matches[1]
             $destination = Join-Path $folder "$name.png"
             & $adb -s $Serial exec-out run-as $package cat "cache/gp-probe-$name.png" > $destination
@@ -154,7 +154,7 @@ try {
     } | Sort-Object Name -Descending | Select-Object -Skip 5 | ForEach-Object {
         $old = $_.FullName
         Get-ChildItem -LiteralPath $old -File | Where-Object {
-            $_.Name -match '^(result\.log|(cover|reading|description|end|before|after|failure)\.png)$' -and !$_.LinkType
+            $_.Name -match '^(result\.log|(resources|cover|reading|description|end|before|after|failure)\.png)$' -and !$_.LinkType
         } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
         if (!(Get-ChildItem -Force -LiteralPath $old)) { [IO.Directory]::Delete($old, $false) }
     }

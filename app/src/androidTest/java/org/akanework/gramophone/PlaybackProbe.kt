@@ -15,6 +15,8 @@ import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.View
 import android.widget.TextView
+import androidx.core.view.descendants
+import androidx.viewpager2.widget.ViewPager2
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -26,6 +28,7 @@ import org.akanework.gramophone.logic.utils.LastPlayedManager
 import org.akanework.gramophone.logic.utils.SemanticLyrics
 import org.akanework.gramophone.ui.MainActivity
 import org.akanework.gramophone.ui.components.LyricsView
+import org.akanework.gramophone.ui.components.SongResourceBadges
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.CompletableFuture
@@ -105,6 +108,30 @@ class PlaybackProbe : Instrumentation() {
     private fun hash(text: String) = MessageDigest.getInstance("SHA-256")
         .digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
+    private fun checkResourceRows() {
+        val pager = ui { activity.findViewById<ViewPager2>(R.id.fragment_viewpager) }
+        val previous = ui {
+            val adapter = checkNotNull(pager.adapter)
+            val songs = (0 until adapter.itemCount).first { adapter.getItemId(it) == R.id.songs.toLong() }
+            pager.currentItem.also { pager.setCurrentItem(songs, false) }
+        }
+        fun row(id: String) = pager.descendants.filterIsInstance<SongResourceBadges>()
+            .firstOrNull { it.mediaId == id && it.isShown && it.getGlobalVisibleRect(android.graphics.Rect()) }
+        try {
+            await("resource badges on both test songs") {
+                val a = row(first)?.status ?: return@await false
+                val b = row(second)?.status ?: return@await false
+                a.notes == true && a.lyrics == true && a.cover != null && b.notes == false &&
+                    b.cover != null && b.lyrics != null && (!args.containsKey("coverRgb") || a.cover == true)
+            }
+            Thread.sleep(300)
+            capture("resources")
+            report(ui { "PASS resource badges ${row(first)?.status} / ${row(second)?.status}" })
+        } finally {
+            ui { pager.setCurrentItem(previous, false) }
+        }
+    }
+
     private fun setup() {
         check(targetContext.packageName == "local.personal.gramophone.debug")
         first = "MediaStore:" + args.getString("first")!!.toLong()
@@ -136,6 +163,7 @@ class PlaybackProbe : Instrumentation() {
                 (sheet.isLaidOut && sheet.visible &&
                     BottomSheetBehavior.from(sheet).state == BottomSheetBehavior.STATE_COLLAPSED)
         }
+        checkResourceRows()
         if (!ui { activity.playerBottomSheet.visibleAndExpanded }) click(R.id.player_layout)
         await("expanded player") { activity.playerBottomSheet.visibleAndExpanded }
         report("PASS launch and expand")

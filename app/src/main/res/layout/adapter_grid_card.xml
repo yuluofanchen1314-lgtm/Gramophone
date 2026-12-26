@@ -85,6 +85,19 @@
 
     </LinearLayout>
 
+    <org.akanework.gramophone.ui.components.SongResourceBadges
+        android:id="@+id/song_resource_badges"
+        android:layout_width="0dp"
+        android:layout_height="21dp"
+        android:translationZ="2dp"
+        android:importantForAccessibility="yes"
+        android:visibility="gone"
+        app:layout_constraintWidth_max="108dp"
+        android:layout_marginBottom="6dp"
+        app:layout_constraintBottom_toBottomOf="@id/cover_frame"
+        app:layout_constraintEnd_toEndOf="@id/cover_frame"
+        app:layout_constraintStart_toStartOf="@id/cover_frame" />
+
     <ImageView
         android:id="@+id/now_playing"
         android:layout_width="48dp"

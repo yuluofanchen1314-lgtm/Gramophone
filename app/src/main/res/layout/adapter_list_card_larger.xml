@@ -63,23 +63,34 @@
         android:textSize="15sp"
         app:layout_constrainedHeight="true"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/now_playing"
+        android:layout_marginEnd="6dp"
+        app:layout_goneMarginEnd="0dp"
+        app:layout_constraintEnd_toStartOf="@id/song_resource_badges"
         app:layout_constraintStart_toEndOf="@id/coverCardView"
         app:layout_constraintTop_toBottomOf="@id/title"
         app:textFontWeight="400"
         tools:text="Example Artist" />
 
+    <org.akanework.gramophone.ui.components.SongResourceBadges
+        android:id="@+id/song_resource_badges"
+        android:layout_width="108dp"
+        android:layout_height="18dp"
+        android:importantForAccessibility="yes"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/artist"
+        app:layout_constraintEnd_toStartOf="@id/more"
+        app:layout_constraintTop_toTopOf="@id/artist" />
+
     <ImageView
         android:id="@+id/now_playing"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="30dp"
+        android:layout_height="20dp"
         android:layout_gravity="end|center_vertical"
         android:contentDescription="@string/now_playing"
-        android:padding="12dp"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toBottomOf="@id/title"
         app:layout_constraintEnd_toStartOf="@id/more"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintTop_toTopOf="@id/title"
         app:tint="?attr/colorOnSurface" />
 
     <com.google.android.material.button.MaterialButton
