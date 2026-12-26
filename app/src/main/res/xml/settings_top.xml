@@ -33,6 +33,13 @@
         android:title="@string/settings_player_ui" />
 
     <Preference
+        android:icon="@drawable/ic_folder"
+        android:key="nas"
+        android:layout="@layout/preference_basic"
+        android:summary="@string/nas_summary"
+        android:title="@string/nas_title" />
+
+    <Preference
         android:icon="@drawable/ic_manufacturing"
         android:key="behavior"
         android:layout="@layout/preference_basic"

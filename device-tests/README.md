@@ -2,6 +2,8 @@
 
 在 Windows 上使用 PowerShell 7.4 或更新版本。使用项目的 JDK 21、Android SDK 和已有 Gradle 缓存，设置好 JAVA_HOME、ANDROID_HOME、GRADLE_USER_HOME，并在项目根目录配置个人版 package.properties。
 
+NAS 测试使用独立的随机测试密钥、临时连接配置和内存中的模拟 WebDAV 响应。它会打开连接管理页并检查加密保存、编辑、删除、目录浏览和返回，不会读取已有 NAS 连接或访问真实服务器。nas.png 仅包含测试地址。独立的 WebDAV 协议测试使用本机回环地址上的临时 HTTPS 服务。
+
 ## 准备
 
 - 手机需要 Android 8 或更高版本。连接 USB、允许 ADB、解锁并保持亮屏。测试会重启播放器进程、短暂播放音乐并将界面切到后台。请在测试机上运行，期间不要操作播放器。

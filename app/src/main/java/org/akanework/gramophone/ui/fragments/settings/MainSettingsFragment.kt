@@ -38,6 +38,10 @@ class MainSettingsFragment : BasePreferenceFragment() {
                 startActivity(AppearanceSettingsActivity::class.java)
             }
 
+            "nas" -> {
+                startActivity(NasSettingsActivity::class.java)
+            }
+
             "behavior" -> {
                 startActivity(BehaviorSettingsActivity::class.java)
             }

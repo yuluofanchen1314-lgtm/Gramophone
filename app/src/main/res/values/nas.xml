@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nas_title">NAS music libraries</string>
+    <string name="nas_summary">Manage WebDAV connections and browse music folders</string>
+    <string name="nas_help">Connect to your music folder over HTTPS. Tap a saved address to browse files in read-only mode.</string>
+    <string name="nas_add">Add connection</string>
+    <string name="nas_edit">Edit connection</string>
+    <string name="nas_name">Connection name</string>
+    <string name="nas_lan">Local network</string>
+    <string name="nas_relay">Remote access</string>
+    <string name="nas_lan_url">Local WebDAV URL</string>
+    <string name="nas_relay_url">Remote WebDAV URL</string>
+    <string name="nas_instructions">Enter at least one HTTPS address. Both addresses must point to the same music folder and use the same account.</string>
+    <string name="nas_user">Username (optional)</string>
+    <string name="nas_password">Password</string>
+    <string name="nas_auth_help">For anonymous access, leave both fields empty. Otherwise use a read-only account.</string>
+    <string name="nas_keep_password">Leave the password blank to keep it. Re-enter it if you change an address or username.</string>
+    <string name="nas_save">Save connection</string>
+    <string name="nas_test_lan">Test local</string>
+    <string name="nas_test_relay">Test remote</string>
+    <string name="nas_remove">Remove connection</string>
+    <string name="nas_remove_help">Remove this connection and its credentials from this device? Files on the NAS will be kept.</string>
+    <string name="nas_reload">Refresh folder</string>
+    <string name="nas_empty">Connected. This folder is empty.</string>
+    <string name="nas_session_only">Android 6 or later is needed to securely save connections. You can browse without saving.</string>
+    <string name="nas_permission">Allow local network access to browse the local address.</string>
+    <string name="nas_missing_name">Enter a name for this connection.</string>
+    <string name="nas_bad_url">Enter an HTTPS folder address without credentials, query or fragment. Example: https://nas.example/Music/</string>
+    <string name="nas_bad_account">Enter both username and password, or clear both. Usernames cannot contain a colon.</string>
+    <string name="nas_storage_error">Cannot read or save connections. Check device storage and unlock status.</string>
+    <string name="nas_tls_error">Certificate or TLS validation failed. Check the HTTPS address and certificate.</string>
+    <string name="nas_auth_error">Access denied. Check the account and folder permissions.</string>
+    <string name="nas_not_found">Folder not found. Check the WebDAV path.</string>
+    <string name="nas_redirect">Redirect blocked. Use the final HTTPS address.</string>
+    <string name="nas_invalid_reply">Cannot read this directory. Check the WebDAV endpoint and permissions.</string>
+    <string name="nas_timeout">Connection timed out. Check the NAS or relay.</string>
+    <string name="nas_too_large">This directory listing exceeds 4 MB. Try a smaller subfolder.</string>
+    <string name="nas_connect_error">Connection failed. Check the network, address and WebDAV service.</string>
+</resources>

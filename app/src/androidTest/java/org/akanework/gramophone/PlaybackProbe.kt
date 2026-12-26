@@ -4,6 +4,7 @@ package org.akanework.gramophone
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.widget.ImageView
@@ -32,6 +33,7 @@ import org.akanework.gramophone.logic.library.MusicSource
 import org.akanework.gramophone.logic.utils.LastPlayedManager
 import org.akanework.gramophone.logic.utils.SemanticLyrics
 import org.akanework.gramophone.ui.MainActivity
+import org.akanework.gramophone.ui.fragments.settings.NasSettingsActivity
 import org.akanework.gramophone.ui.components.LyricsView
 import org.akanework.gramophone.ui.components.SongResourceBadges
 import java.io.File
@@ -89,12 +91,40 @@ class PlaybackProbe : Instrumentation() {
         }
     }
 
-    private fun capture(name: String) {
+    @Volatile private var davProbe: DavProbe? = null
+
+    override fun callActivityOnCreate(activity: Activity, icicle: Bundle?) {
+        if (activity is NasSettingsActivity) davProbe?.install(activity)
+        super.callActivityOnCreate(activity, icicle)
+    }
+
+    private fun checkNas() {
+        val probe = DavProbe(activity.application)
+        val monitor = addMonitor(NasSettingsActivity::class.java.name, null, false)
+        davProbe = probe
+        try {
+            ui { activity.startActivity(Intent(activity, NasSettingsActivity::class.java)) }
+            val screen = checkNotNull(waitForMonitorWithTimeout(monitor, 10000) as? NasSettingsActivity)
+            try {
+                probe.run(screen, { ui(it) }, ::await) { capture(it, screen) }
+            } finally {
+                ui { screen.finish() }
+            }
+            await("return from NAS settings") { activity.hasWindowFocus() && activity.getPlayer() != null }
+            report("PASS NAS settings, encrypted add/edit/remove and simulated WebDAV navigation")
+        } finally {
+            davProbe = null
+            removeMonitor(monitor)
+            probe.dispose()
+        }
+    }
+
+    private fun capture(name: String, target: Activity = activity) {
         val result = CompletableFuture<Bitmap>()
         ui {
-            val root = activity.window.decorView
+            val root = target.window.decorView
             val bitmap = Bitmap.createBitmap(540, 540 * root.height / root.width, Bitmap.Config.ARGB_8888)
-            PixelCopy.request(activity.window, bitmap, { code ->
+            PixelCopy.request(target.window, bitmap, { code ->
                 if (code == PixelCopy.SUCCESS) result.complete(bitmap)
                 else result.completeExceptionally(IllegalStateException("PixelCopy $code"))
             }, handler)
@@ -476,6 +506,7 @@ class PlaybackProbe : Instrumentation() {
             description()
             switchTracks()
             lyrics()
+            checkNas()
             background()
             ok = true
         } catch (error: Throwable) {

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nas_title">NAS 音乐库</string>
+    <string name="nas_summary">管理 WebDAV 连接，浏览音乐文件夹</string>
+    <string name="nas_help">通过 HTTPS 连接音乐文件夹。点选已保存的地址，即可只读浏览文件。</string>
+    <string name="nas_add">添加连接</string>
+    <string name="nas_edit">编辑连接</string>
+    <string name="nas_name">连接名称</string>
+    <string name="nas_lan">局域网</string>
+    <string name="nas_relay">外网</string>
+    <string name="nas_lan_url">局域网 WebDAV 地址</string>
+    <string name="nas_relay_url">外网 WebDAV 地址</string>
+    <string name="nas_instructions">至少填写一个 HTTPS 地址。两个地址应指向同一音乐文件夹，并使用同一账号。</string>
+    <string name="nas_user">用户名（选填）</string>
+    <string name="nas_password">密码</string>
+    <string name="nas_auth_help">匿名访问请留空用户名和密码。建议使用只读账号。</string>
+    <string name="nas_keep_password">密码留空可保留原密码。更改地址或用户名后请重新输入密码。</string>
+    <string name="nas_save">保存连接</string>
+    <string name="nas_test_lan">测试局域网</string>
+    <string name="nas_test_relay">测试外网</string>
+    <string name="nas_remove">移除连接</string>
+    <string name="nas_remove_help">从本机移除此连接和登录信息？NAS 上的文件会保留。</string>
+    <string name="nas_reload">刷新目录</string>
+    <string name="nas_empty">已连接，文件夹为空。</string>
+    <string name="nas_session_only">当前系统可临时浏览。安全保存连接需要 Android 6 或更高版本。</string>
+    <string name="nas_permission">请允许访问本地网络，以浏览局域网地址。</string>
+    <string name="nas_missing_name">请填写连接名称。</string>
+    <string name="nas_bad_url">请填写不含账号、查询参数和片段的 HTTPS 目录地址，例如 https://nas.example/Music/</string>
+    <string name="nas_bad_account">请同时填写用户名和密码，或全部留空。用户名不能包含冒号。</string>
+    <string name="nas_storage_error">无法读取或保存连接，请检查设备存储空间和解锁状态。</string>
+    <string name="nas_tls_error">安全连接验证失败，请检查 HTTPS 地址和服务器证书。</string>
+    <string name="nas_auth_error">访问被拒绝，请检查账号、密码和目录读取权限。</string>
+    <string name="nas_not_found">未找到文件夹，请检查 WebDAV 路径。</string>
+    <string name="nas_redirect">已阻止跳转，请填写最终的 HTTPS 地址。</string>
+    <string name="nas_invalid_reply">无法读取目录，请检查 WebDAV 服务地址和权限。</string>
+    <string name="nas_timeout">连接超时，请检查 NAS 或中转服务。</string>
+    <string name="nas_too_large">目录响应超过 4 MB，请改用较小的子目录。</string>
+    <string name="nas_connect_error">连接失败，请检查网络、地址和 WebDAV 服务。</string>
+</resources>

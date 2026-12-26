@@ -11,6 +11,9 @@
     <uses-feature android:name="android.hardware.type.pc" android:required="false"/>
     <uses-feature android:name="android.software.app_widgets" android:required="false"/>
 
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <!-- Notifications (for error handling on MIUI) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"
         android:minSdkVersion="33" />
@@ -306,6 +309,10 @@
 
         <activity
             android:name=".ui.fragments.settings.BehaviorSettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.fragments.settings.NasSettingsActivity"
             android:exported="false" />
 
         <activity
