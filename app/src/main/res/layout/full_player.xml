@@ -71,6 +71,22 @@
         app:layout_constraintVertical_bias="0.0"
         app:tooltipText="@string/timer" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/description_toggle"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/rp_buttons"
+        android:contentDescription="@string/song_description"
+        android:visibility="gone"
+        app:icon="@drawable/ic_song_description"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp"
+        app:iconSize="24dp"
+        app:iconTint="?attr/colorOnSurface"
+        app:layout_constraintEnd_toStartOf="@id/timer"
+        app:layout_constraintTop_toTopOf="@id/timer"
+        app:tooltipText="@string/song_description" />
+
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/album_cover_frame"
         android:layout_width="0dp"
@@ -92,6 +108,8 @@
             android:contentDescription="@string/dialog_album"
             android:scaleType="centerCrop"
             app:srcCompat="@drawable/ic_default_cover" />
+
+        <include layout="@layout/song_description_panel" />
 
     </com.google.android.material.card.MaterialCardView>
 

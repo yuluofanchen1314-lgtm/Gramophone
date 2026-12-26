@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="song_description">歌曲简介</string>
+    <string name="description_cover">返回封面</string>
+    <string name="description_enabled">显示歌曲简介</string>
+    <string name="description_enabled_summary">自动读取歌曲同目录的简介 TXT。找到后，点播放页的书本图标即可阅读。</string>
+    <string name="description_clean">整理简介文字</string>
+    <string name="description_clean_summary">隐藏重复标题和已知酷我推广语，合并多余空行。保留原始文件。</string>
+    <string name="description_folders">简介文件夹授权</string>
+    <string name="description_folder_help">选择本机或 SD 卡上的音乐文件夹，允许读取其中及子目录里的简介。</string>
+    <string name="description_folder_count">已授权 %1$d 个文件夹，点按可添加或移除。</string>
+    <string name="description_remove">移除读取授权？文件将保留在设备上。</string>
+    <string name="description_add_folder">添加文件夹</string>
+    <string name="description_grant_failed">未能保留读取权限，请重新选择文件夹。</string>
+    <string name="description_local_only">请选择手机内部存储或 SD 卡上的音乐文件夹。</string>
+    <string name="description_hint">有歌曲简介 TXT？可在播放器界面设置中授权音乐文件夹。</string>
+    <string name="description_settings">去设置</string>
+</resources>

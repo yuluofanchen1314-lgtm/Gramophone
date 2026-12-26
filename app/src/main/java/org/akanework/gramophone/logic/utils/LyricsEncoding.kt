@@ -5,8 +5,10 @@ import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 
-/** Decode an external lyrics file without changing its text, timestamps or line endings. */
-internal fun decodeLyrics(bytes: ByteArray): String {
+internal fun decodeLyrics(bytes: ByteArray): String = decodeExternalText(bytes)
+
+/** Preserve text and line endings for both lyrics and plain-text song notes. */
+internal fun decodeExternalText(bytes: ByteArray): String {
     if (bytes.size >= 2) {
         val prefix = (bytes[0].toInt() and 0xff) * 256 + (bytes[1].toInt() and 0xff)
         when (prefix) {

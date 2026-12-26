@@ -4,6 +4,14 @@
 
 基于 [Gramophone 1.1.2](https://github.com/FoedusProgramme/Gramophone/releases/tag/1.1.2)。本分支支持直接读取 GBK、GB2312、GB18030 和 UTF-16 编码的外置歌词，保留原有 UTF-8 支持。文件名需与音频一致，扩展名可用 `.lrc`、`.srt` 或 `.ttml`。读取时不会改写文件。
 
+### 歌曲简介
+
+在歌曲旁放置同名的 TXT，例如 `歌手-曲名.mp3` 可配 `歌手-曲名简介.txt`、`歌手-曲名.txt` 或按歌曲标签匹配的 `曲名简介.txt`、`曲名.txt`。优先匹配完整文件名。每份简介最多 256 KiB。
+
+展开播放器，点书本图标阅读，点唱片图标或返回键回到封面。没有可读简介时隐藏入口。若系统限制访问 TXT，可到「设置 → 播放器界面 → 歌曲简介 → 简介文件夹授权」选择本机或 SD 卡上的音乐目录。可授权多个目录及其子目录，随时移除。关闭「整理简介文字」可查看原始标题和推广语。
+
+### 构建
+
 构建个人测试版前，切换至 `personal`，执行 `git submodule update --init --recursive`。在仓库根目录新建本地文件 `package.properties`，填入以下两行。
 
 ```properties

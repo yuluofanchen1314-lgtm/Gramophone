@@ -80,6 +80,7 @@ import androidx.media3.common.util.Log
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import coil3.asDrawable
 import coil3.dispose
@@ -131,6 +132,7 @@ import org.akanework.gramophone.logic.utils.AudioFormatDetector.SpatialFormat
 import org.akanework.gramophone.logic.utils.CalculationUtils
 import org.akanework.gramophone.logic.utils.ColorUtils
 import org.akanework.gramophone.logic.utils.Flags
+import org.akanework.gramophone.logic.utils.DescriptionSettings
 import org.akanework.gramophone.ui.MainActivity
 import org.akanework.gramophone.ui.fragments.ArtistSubFragment
 import org.akanework.gramophone.ui.fragments.DetailDialogFragment
@@ -267,6 +269,7 @@ class FullBottomSheet
     val bottomSheetLyricButton: MaterialButton
     private val bottomSheetFullSeekBar: SeekBar
     private val bottomSheetFullSlider: Slider
+    internal val descriptionPanel: SongDescriptionPanel
     private val bottomSheetFullCoverFrame: MaterialCardView
     val bottomSheetFullLyricView: LyricsView by lazy { (parent as ViewGroup).findViewById(R.id.lyric_frame)!! }
     private val progressDrawable: SquigglyProgress
@@ -294,6 +297,9 @@ class FullBottomSheet
         bottomSheetPlaylistButton = findViewById(R.id.playlist)
         bottomSheetLyricButton = findViewById(R.id.lyrics)
         bottomSheetFullQualityDetails = findViewById(R.id.quality_details)
+        descriptionPanel = SongDescriptionPanel(this, activity.lifecycleScope, prefs) {
+            activity.playerBottomSheet.visibleAndExpanded
+        }
         refreshSettings(null)
         prefs.registerOnSharedPreferenceChangeListener(this)
         activity.controllerViewModel.customCommandListeners.addCallback(activity.lifecycle) { _, command, _ ->
@@ -632,6 +638,7 @@ class FullBottomSheet
         return Bundle().apply {
             putParcelable("Super", super.onSaveInstanceState())
             putBoolean("Lyrics", bottomSheetFullLyricView.isVisible)
+            putBoolean("Description", descriptionPanel.reading)
         }
     }
 
@@ -639,6 +646,7 @@ class FullBottomSheet
         state as Bundle?
         if (state != null) {
             bottomSheetFullLyricView.isVisible = state.getBoolean("Lyrics")
+            descriptionPanel.restore(state.getBoolean("Description"))
             super.onRestoreInstanceState(BundleCompat.getParcelable(state, "Super", AbsSavedState::class.java))
         } else {
             super.onRestoreInstanceState(null)
@@ -659,6 +667,9 @@ class FullBottomSheet
     }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
+        if (key == DescriptionSettings.ENABLED || key == DescriptionSettings.CLEAN ||
+            key == DescriptionSettings.TREES
+        ) descriptionPanel.bind(instance?.currentMediaItem)
         if (key == "color_accuracy" || key == "content_based_color") {
             if (DynamicColors.isDynamicColorAvailable() &&
                 prefs.getBooleanStrict("content_based_color", true)
@@ -861,6 +872,7 @@ class FullBottomSheet
     }
 
     fun onStop() {
+        descriptionPanel.stop()
         pqs?.dismiss()
         runnableRunning = false
     }
@@ -1345,6 +1357,7 @@ class FullBottomSheet
 
         currentJob = null
         postOnAnimation {
+            descriptionPanel.colors(colorSurface, colorOnSurface, colorPrimary)
             setBackgroundColor(backgroundProcessedColor)
             bottomSheetFullLyricView.setBackgroundColor(backgroundProcessedColor)
             bottomSheetFullTitle.setTextColor(
@@ -1429,6 +1442,7 @@ class FullBottomSheet
         mediaItem: MediaItem?,
         reason: Int
     ) {
+        descriptionPanel.bind(mediaItem)
         if (instance?.mediaItemCount != 0) {
             bottomSheetFullCover.dispose()
             bottomSheetFullCover.loadNoPlaceholder(mediaItem?.mediaMetadata?.artworkUri) {

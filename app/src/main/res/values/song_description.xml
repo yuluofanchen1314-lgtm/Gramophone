@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="song_description">Song notes</string>
+    <string name="description_cover">Show album cover</string>
+    <string name="description_enabled">Show song notes</string>
+    <string name="description_enabled_summary">Read a matching TXT file in the song folder. Tap the book on the player to read it.</string>
+    <string name="description_clean">Clean up text</string>
+    <string name="description_clean_summary">Hide duplicate headings and known Kuwo banners without editing the file.</string>
+    <string name="description_folders">Music folders for notes</string>
+    <string name="description_folder_help">Choose a local music folder to read TXT files in it and its subfolders.</string>
+    <string name="description_folder_count">Folders with read access: %1$d. Tap to add or remove a folder.</string>
+    <string name="description_remove">Remove read access? Files will stay on the device.</string>
+    <string name="description_add_folder">Add folder</string>
+    <string name="description_grant_failed">Could not keep read access. Choose the folder again.</string>
+    <string name="description_local_only">Choose a folder on internal storage or an SD card.</string>
+    <string name="description_hint">Have TXT song notes? Allow access to your music folder in player settings.</string>
+    <string name="description_settings">Settings</string>
+</resources>

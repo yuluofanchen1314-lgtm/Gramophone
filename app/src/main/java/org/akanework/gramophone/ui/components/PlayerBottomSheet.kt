@@ -158,6 +158,7 @@ class PlayerBottomSheet private constructor(
                 BottomSheetBehavior.STATE_EXPANDED -> {
                     previewPlayer.visibility = GONE
                     fullPlayer.visibilityDueToBottomSheet = VISIBLE
+                    fullPlayer.descriptionPanel.maybeHint()
                     // TODO: uncomment fragmentContainer.visibility = INVISIBLE
                     lyricsFrame.visibility = VISIBLE
                     previewPlayer.alpha = 0f
@@ -223,7 +224,7 @@ class PlayerBottomSheet private constructor(
                     if (fullPlayer.bottomSheetFullLyricView.isVisible) {
                         @SuppressLint("RestrictedApi")
                         lyricsBackHelper!!.startBackProgress(backEvent)
-                    } else {
+                    } else if (!fullPlayer.descriptionPanel.reading) {
                         standardBottomSheetBehavior!!.startBackProgress(backEvent)
                     }
                 }
@@ -232,7 +233,7 @@ class PlayerBottomSheet private constructor(
                     if (fullPlayer.bottomSheetFullLyricView.isVisible) {
                         @SuppressLint("RestrictedApi")
                         lyricsBackHelper!!.updateBackProgress(backEvent)
-                    } else {
+                    } else if (!fullPlayer.descriptionPanel.reading) {
                         standardBottomSheetBehavior!!.updateBackProgress(backEvent)
                     }
                 }
@@ -255,6 +256,8 @@ class PlayerBottomSheet private constructor(
                                     fullPlayer.bottomSheetFullLyricView.fadOutAnimation(FullBottomSheet.LYRIC_FADE_TRANSITION_SEC)
                                 }
                             })
+                    } else if (fullPlayer.descriptionPanel.reading) {
+                        fullPlayer.descriptionPanel.close()
                     } else {
                         standardBottomSheetBehavior!!.handleBackInvoked()
                     }
@@ -264,7 +267,7 @@ class PlayerBottomSheet private constructor(
                     if (fullPlayer.bottomSheetFullLyricView.isVisible) {
                         @SuppressLint("RestrictedApi")
                         lyricsBackHelper!!.cancelBackProgress()
-                    } else {
+                    } else if (!fullPlayer.descriptionPanel.reading) {
                         standardBottomSheetBehavior!!.cancelBackProgress()
                     }
                 }

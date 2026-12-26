@@ -89,6 +89,36 @@
 
     <PreferenceCategory
         android:layout="@layout/preference_category_md"
+        android:title="@string/song_description">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:icon="@drawable/ic_song_description"
+            android:key="song_description_enabled"
+            android:layout="@layout/preference_switch"
+            android:summary="@string/description_enabled_summary"
+            android:title="@string/description_enabled"
+            android:widgetLayout="@layout/preference_switch_widget" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="song_description_enabled"
+            android:icon="@drawable/ic_article"
+            android:key="song_description_clean"
+            android:layout="@layout/preference_switch"
+            android:summary="@string/description_clean_summary"
+            android:title="@string/description_clean"
+            android:widgetLayout="@layout/preference_switch_widget" />
+
+        <Preference
+            android:icon="@drawable/ic_folder"
+            android:key="song_description_trees"
+            android:layout="@layout/preference_basic"
+            android:title="@string/description_folders" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:layout="@layout/preference_category_md"
         android:title="@string/settings_category_misc">
 
         <Preference
