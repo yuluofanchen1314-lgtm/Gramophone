@@ -1,4 +1,18 @@
 # Gramophone
+
+## 个人开发分支
+
+基于 [Gramophone 1.1.2](https://github.com/FoedusProgramme/Gramophone/releases/tag/1.1.2)。本分支支持直接读取 GBK、GB2312、GB18030 和 UTF-16 编码的外置歌词，保留原有 UTF-8 支持。文件名需与音频一致，扩展名可用 `.lrc`、`.srt` 或 `.ttml`。读取时不会改写文件。
+
+构建个人测试版前，切换至 `personal`，执行 `git submodule update --init --recursive`。在仓库根目录新建本地文件 `package.properties`，填入以下两行。
+
+```properties
+releaseType=SelfBuilt
+appIdOverride=local.personal.gramophone
+```
+
+使用 JDK 21 和 Android SDK，执行 `./gradlew :app:assembleDebug`（Windows 下用 `.\gradlew.bat :app:assembleDebug`）。测试版包名为 `local.personal.gramophone.debug`，可以与官方版并存。下面保留上游项目说明。
+
 ![GitHub](https://img.shields.io/github/license/FoedusProgramme/Gramophone?style=flat-square&logoColor=white&labelColor=black&color=white)
 ![GitHub tag (with filter)](https://img.shields.io/github/v/tag/FoedusProgramme/Gramophone?style=flat-square&logoColor=white&labelColor=black&color=white)
 [![Static Badge](https://img.shields.io/badge/Telegram-Content?style=flat-square&logo=telegram&logoColor=black&color=white)](https://t.me/FoedusProgramme)

@@ -32,7 +32,6 @@ import org.akanework.gramophone.logic.queryWithPending
 import org.akanework.gramophone.logic.utils.SemanticLyrics.SyncedLyrics
 import org.nift4.mediastorecompat.MediaStoreCompat
 import java.io.File
-import java.nio.charset.Charset
 
 object LrcUtils {
 
@@ -236,7 +235,7 @@ object LrcUtils {
     private fun loadTextFile(context: Context, lrcFile: Uri, errorText: String?): String? {
         return try {
             context.contentResolver.openInputStream(lrcFile)!!.use {
-                it.readBytes().toString(Charset.defaultCharset())
+                decodeLyrics(it.readBytes())
             }
         } catch (e: Exception) {
             Log.e(TAG, Log.getThrowableString(e)!!)
@@ -247,7 +246,7 @@ object LrcUtils {
     private fun loadTextFile(lrcFile: File?, errorText: String?): String? {
         return try {
             if (lrcFile?.exists() == true)
-                lrcFile.readBytes().toString(Charset.defaultCharset())
+                decodeLyrics(lrcFile.readBytes())
             else null
         } catch (e: Exception) {
             Log.e(TAG, Log.getThrowableString(e)!!)
