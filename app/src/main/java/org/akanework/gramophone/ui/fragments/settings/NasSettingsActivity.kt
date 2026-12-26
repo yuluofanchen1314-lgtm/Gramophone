@@ -6,6 +6,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.text.format.Formatter
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.flow.first
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,19 +45,23 @@ class NasSettingsActivity : BaseComposeActivity() {
         val profile = model.pendingLan
         model.pendingLan = null
         if (!granted) model.error = R.string.nas_permission
-        else if (profile != null) model.browse(profile, false)
+        else if (profile != null) {
+            if (model.pendingScan) model.scan(profile, false) else model.browse(profile, false)
+        }
+        model.pendingScan = false
     }
 
-    private fun connect(profile: DavProfile, external: Boolean) {
+    private fun connect(profile: DavProfile, external: Boolean, scan: Boolean = false) {
         if (!external && Build.VERSION.SDK_INT >= 37 &&
             checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
             model.pendingLan = profile
+            model.pendingScan = scan
             permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-        } else model.browse(profile, external)
+        } else if (scan) model.scan(profile, external) else model.browse(profile, external)
     }
 
     private fun back() {
-        if (!model.back()) finish()
+        if (intent.hasExtra(EXTRA_QUERY) || !model.back()) finish()
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -62,11 +70,19 @@ class NasSettingsActivity : BaseComposeActivity() {
         setContent {
             GramophoneTheme {
                 BackHandler { back() }
+                LaunchedEffect(Unit) {
+                    if (model.query == null) intent.getStringExtra(EXTRA_QUERY)?.let {
+                        snapshotFlow { model.busy }.first { loading -> !loading }
+                        if (model.error == null) model.search(null, it)
+                    }
+                }
+                val query = model.query
                 val listing = model.listing
                 val draft = model.draft
                 Scaffold(topBar = {
                     TopAppBar(title = {
                         Text(listing?.profile?.name ?: stringResource(when {
+                            query != null -> R.string.nas_index
                             draft == null -> R.string.nas_title
                             draft.original == null -> R.string.nas_add
                             else -> R.string.nas_edit
@@ -76,6 +92,11 @@ class NasSettingsActivity : BaseComposeActivity() {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                         }
                     }, actions = {
+                        if (query == null && draft == null && listing == null && model.stats.isNotEmpty()) {
+                            IconButton(enabled = !model.busy, onClick = { model.search(null, "") }) {
+                                Icon(Icons.Default.Search, stringResource(R.string.nas_all_search))
+                            }
+                        }
                         if (listing != null) IconButton(enabled = !model.busy, onClick = {
                             model.browse(listing.profile, listing.external, listing.path)
                         }) { Icon(Icons.Default.Refresh, stringResource(R.string.nas_reload)) }
@@ -83,11 +104,20 @@ class NasSettingsActivity : BaseComposeActivity() {
                 }) { insets ->
                     Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
                         if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        model.progress?.let {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.nas_progress, it.folders, it.songs, it.pending),
+                                    Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick = { model.back() }) { Text(stringResource(android.R.string.cancel)) }
+                            }
+                        }
                         model.error?.let {
                             Text(stringResource(it), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                                 color = MaterialTheme.colorScheme.error)
                         }
                         when {
+                            query != null -> IndexedSongs(query)
                             listing != null -> Browser(listing)
                             draft != null -> Editor(draft)
                             else -> Connections()
@@ -131,6 +161,11 @@ class NasSettingsActivity : BaseComposeActivity() {
                         Icon(Icons.Default.Edit, stringResource(R.string.nas_edit))
                     }
                 }
+                val info = model.stats[profile.source]
+                Text(if (info == null) stringResource(R.string.nas_unscanned)
+                    else stringResource(R.string.nas_last_scan, info.songs,
+                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(info.scannedAt))),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (external in listOf(false, true)) {
                     val address = if (external) profile.relay else profile.lan
                     if (address.isBlank()) continue
@@ -141,8 +176,81 @@ class NasSettingsActivity : BaseComposeActivity() {
                         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         modifier = Modifier.clickable(enabled = !model.busy) { connect(profile, external) })
                 }
+                var choosing by remember { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { model.search(profile.source, "") },
+                        enabled = !model.busy && info != null, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.nas_index))
+                    }
+                    Button(onClick = { choosing = true }, enabled = !model.busy, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.nas_scan))
+                    }
+                }
+                if (choosing) AlertDialog(onDismissRequest = { choosing = false },
+                    title = { Text(stringResource(R.string.nas_scan)) },
+                    text = {
+                        Column {
+                            Text(stringResource(R.string.nas_scan_help))
+                            for (relay in listOf(false, true)) {
+                                val url = if (relay) profile.relay else profile.lan
+                                if (url.isBlank()) continue
+                                TextButton(onClick = { choosing = false; connect(profile, relay, scan = true) }) {
+                                    Text(stringResource(if (relay) R.string.nas_scan_relay else R.string.nas_scan_lan))
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { choosing = false }) { Text(stringResource(android.R.string.cancel)) }
+                    })
             }
         }
+    }
+
+    @Composable
+    private fun IndexedSongs(query: NasQuery) {
+        val names = remember(model.profiles) { model.profiles.associate { it.source to it.name } }
+        val results = query.matches
+        val title = names[query.source] ?: stringResource(R.string.nas_all)
+        OutlinedTextField(query.text, { model.search(query.source, it) },
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true,
+            label = { Text(stringResource(R.string.nas_search_hint)) },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = {
+                if (query.text.isNotEmpty()) IconButton(onClick = { model.search(query.source, "") }) {
+                    Icon(Icons.Default.Clear, stringResource(R.string.nas_clear))
+                }
+            })
+        if (results == null) {
+            if (model.error == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+            return
+        }
+        Text(stringResource(R.string.nas_hits, title, results.total), Modifier.padding(16.dp),
+            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        if (results.total == 0) Text(stringResource(R.string.nas_none), Modifier.padding(horizontal = 16.dp))
+        key(query.text) {
+            LazyColumn {
+                items(results.tracks, key = { it.key.mediaId }) { row ->
+                    ListItem(
+                        headlineContent = { Text(row.title.orEmpty()) },
+                        overlineContent = {
+                            Text(listOfNotNull(names[row.key.source], row.artist, row.album).joinToString("  ·  "))
+                        },
+                        supportingContent = { Text(row.key.value, style = MaterialTheme.typography.bodySmall) },
+                        trailingContent = {
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(row.key.value.substringAfterLast('.').uppercase(),
+                                    color = MaterialTheme.colorScheme.primary)
+                                row.sizeBytes?.let { Text(Formatter.formatFileSize(LocalContext.current, it)) }
+                            }
+                        })
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val EXTRA_QUERY = "nas.search"
     }
 
     @Composable
@@ -205,7 +313,7 @@ class NasSettingsActivity : BaseComposeActivity() {
             LazyColumn {
                 items(list.entries, key = { it.name }) { entry ->
                     ListItem(headlineContent = { Text(entry.name) },
-                        leadingContent = { Icon(if (entry.directory) Icons.Default.Folder else Icons.Default.InsertDriveFile,
+                        leadingContent = { Icon(if (entry.directory) Icons.Default.Folder else Icons.AutoMirrored.Filled.InsertDriveFile,
                             null, tint = if (entry.directory) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant) },
                         trailingContent = {

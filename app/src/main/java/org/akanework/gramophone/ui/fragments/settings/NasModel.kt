@@ -11,9 +11,17 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.akanework.gramophone.R
+import org.akanework.gramophone.logic.gramophoneApplication
+import org.akanework.gramophone.logic.library.MusicCatalog
+import org.akanework.gramophone.logic.library.MusicSource
+import org.akanework.gramophone.logic.library.NasScanner
+import org.akanework.gramophone.logic.library.ScanLimit
+import org.akanework.gramophone.logic.library.ScanProgress
 import org.akanework.gramophone.logic.library.DavBrowser
 import org.akanework.gramophone.logic.library.DavEntry
 import org.akanework.gramophone.logic.library.DavError
@@ -48,11 +56,17 @@ internal class DavListing(
     val profile: DavProfile, val external: Boolean, val path: List<String>, val entries: List<DavEntry>
 )
 
+internal data class NasQuery(
+    val source: MusicSource.Nas?, val text: String, val matches: MusicCatalog.Matches? = null
+)
+
 internal class NasModel(
-    app: Application, private val store: DavProfileStore?, browser: Lazy<DavBrowser>
+    app: Application, private val store: DavProfileStore?, browser: Lazy<DavBrowser>,
+    private val catalog: MusicCatalog
 ) : AndroidViewModel(app) {
     constructor(app: Application) : this(app,
-        if (Build.VERSION.SDK_INT >= 23) DavProfileStore(app) else null, lazy { WebDavClient() })
+        if (Build.VERSION.SDK_INT >= 23) DavProfileStore(app) else null, lazy { WebDavClient() },
+        app.gramophoneApplication.musicLibrary.catalog)
 
     private val client by browser
     var profiles by mutableStateOf(emptyList<DavProfile>())
@@ -66,6 +80,14 @@ internal class NasModel(
     var error by mutableStateOf<Int?>(null)
     private var request: Job? = null
     var pendingLan: DavProfile? = null
+    var pendingScan = false
+    var stats by mutableStateOf(emptyMap<MusicSource.Nas, MusicCatalog.NasStats>())
+        private set
+    var progress by mutableStateOf<ScanProgress?>(null)
+        private set
+    var query by mutableStateOf<NasQuery?>(null)
+        private set
+    private var searching: Job? = null
     private val parents = ArrayDeque<DavListing>()
     val canSave get() = store != null
 
@@ -98,13 +120,22 @@ internal class NasModel(
     fun save() {
         if (Build.VERSION.SDK_INT < 23) return
         val profile = validate() ?: return
-        persist { checkNotNull(store).update(profile.id, profile) }
+        persist {
+            catalog.nasWriter.withLock {
+                checkNotNull(store).update(profile.id, profile)
+            }
+        }
     }
 
     fun remove() {
         if (Build.VERSION.SDK_INT < 23) return
         val profile = draft?.original ?: return
-        persist { checkNotNull(store).update(profile.id, null) }
+        persist {
+            catalog.nasWriter.withLock {
+                catalog.forgetNas(profile.source)
+                checkNotNull(store).update(profile.id, null)
+            }
+        }
     }
 
     private fun persist(action: suspend () -> List<DavProfile>) {
@@ -115,6 +146,9 @@ internal class NasModel(
             try {
                 profiles = action()
                 draft = null
+                stats = profiles.mapNotNull { p ->
+                    catalog.nasStats(p.source)?.let { p.source to it }
+                }.toMap()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -125,19 +159,67 @@ internal class NasModel(
         }
     }
 
-    fun browse(profile: DavProfile, external: Boolean, path: List<String> = emptyList()) {
+    fun search(source: MusicSource.Nas?, text: String) {
+        searching?.cancel()
+        error = null
+        val next = NasQuery(source, text)
+        query = next
+        searching = viewModelScope.launch {
+            try {
+                if (text.isNotEmpty()) delay(180)
+                val sources = profiles.map { it.source }.filter { source == null || source == it }.toSet()
+                query = next.copy(matches = catalog.searchNas(sources, text))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = R.string.nas_index_error
+            }
+        }
+    }
+
+    fun scan(profile: DavProfile, external: Boolean) {
+        if (busy || Build.VERSION.SDK_INT < 23) return
+        progress = ScanProgress()
+        remote {
+            catalog.nasWriter.withLock {
+                // A second settings screen might have removed or changed this profile.
+                val saved = checkNotNull(store).load().firstOrNull { it.id == profile.id }
+                if (saved == null || saved.endpoint(external) != profile.endpoint(external)) {
+                    error = R.string.nas_profile_changed
+                    return@withLock
+                }
+                val scan = withContext(Dispatchers.IO) {
+                    NasScanner(client).scan(saved, external) { update ->
+                        withContext(Dispatchers.Main) { progress = update }
+                    }
+                }
+                catalog.applyScan(profile.source, scan)
+                val result = checkNotNull(catalog.nasStats(profile.source))
+                stats = stats + (profile.source to result)
+                search(profile.source, "")
+            }
+        }
+    }
+
+    fun browse(profile: DavProfile, external: Boolean, path: List<String> = emptyList()) = remote {
+        val entries = withContext(Dispatchers.IO) { client.list(profile, external, path) }
+        listing?.let { if (path.size > it.path.size) parents.addLast(it) }
+        listing = DavListing(profile, external, path, entries)
+    }
+
+    private fun remote(action: suspend () -> Unit) {
         if (busy) return
         busy = true
         error = null
         request = viewModelScope.launch {
             try {
-                val entries = withContext(Dispatchers.IO) { client.list(profile, external, path) }
-                listing?.let { if (path.size > it.path.size) parents.addLast(it) }
-                listing = DavListing(profile, external, path, entries)
+                action()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 error = when (e) {
+                    is ScanLimit -> R.string.nas_limit
+                    is android.database.sqlite.SQLiteException -> R.string.nas_index_error
                     is SSLException -> R.string.nas_tls_error
                     is InterruptedIOException -> R.string.nas_timeout
                     is DavError -> when (e.code) {
@@ -151,6 +233,7 @@ internal class NasModel(
                 }
             } finally {
                 busy = false
+                progress = null
                 request = null
             }
         }
@@ -161,6 +244,10 @@ internal class NasModel(
         val current = listing
         when {
             busy -> request?.cancel()
+            query != null -> {
+                searching?.cancel()
+                query = null
+            }
             current != null -> listing = parents.removeLastOrNull()
             draft != null -> draft = null
             else -> return false

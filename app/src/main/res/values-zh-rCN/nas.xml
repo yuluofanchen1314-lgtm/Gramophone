@@ -19,7 +19,7 @@
     <string name="nas_test_lan">测试局域网</string>
     <string name="nas_test_relay">测试外网</string>
     <string name="nas_remove">移除连接</string>
-    <string name="nas_remove_help">从本机移除此连接和登录信息？NAS 上的文件会保留。</string>
+    <string name="nas_remove_help">从本机移除此连接、登录信息和歌曲索引？NAS 上的文件会保留。</string>
     <string name="nas_reload">刷新目录</string>
     <string name="nas_empty">已连接，文件夹为空。</string>
     <string name="nas_session_only">当前系统可临时浏览。安全保存连接需要 Android 6 或更高版本。</string>
@@ -36,4 +36,22 @@
     <string name="nas_timeout">连接超时，请检查 NAS 或中转服务。</string>
     <string name="nas_too_large">目录响应超过 4 MB，请改用较小的子目录。</string>
     <string name="nas_connect_error">连接失败，请检查网络、地址和 WebDAV 服务。</string>
+    <string name="nas_scan">扫描音乐</string>
+    <string name="nas_index">歌曲索引</string>
+    <string name="nas_all">全部 NAS</string>
+    <string name="nas_all_search">搜索全部 NAS 音乐库</string>
+    <string name="nas_unscanned">尚未扫描</string>
+    <string name="nas_last_scan">%1$d 首 · 上次扫描 %2$s</string>
+    <string name="nas_scan_help">选择访问路线，扫描音乐目录和全部子目录。仅读取目录信息，扫描中断会保留上次索引。</string>
+    <string name="nas_scan_relay">通过外网扫描</string>
+    <string name="nas_scan_lan">通过局域网扫描</string>
+    <string name="nas_progress">已扫描 %1$d 个目录，找到 %2$d 首歌，待扫描 %3$d 个目录</string>
+    <string name="nas_search_hint">歌曲、歌手、专辑或路径</string>
+    <string name="nas_hits">%1$s · %2$d 首 · 离线索引</string>
+    <string name="nas_clear">清空搜索</string>
+    <string name="nas_none">索引中没有匹配的歌曲。</string>
+    <string name="nas_search_count">查看 NAS 搜索结果（%1$d 首）</string>
+    <string name="nas_profile_changed">连接已更改，请重新打开 NAS 音乐库。</string>
+    <string name="nas_index_error">无法读取或更新本机索引，请检查设备存储空间。</string>
+    <string name="nas_limit">已达到扫描上限，请选择更小的根目录。上次索引已保留。</string>
 </resources>

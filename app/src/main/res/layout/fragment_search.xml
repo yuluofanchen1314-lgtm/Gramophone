@@ -46,6 +46,15 @@
                 android:textSize="20sp" />
 
         </LinearLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/nas_search"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:visibility="gone"
+            app:icon="@drawable/ic_folder"
+            app:iconGravity="textStart" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <include

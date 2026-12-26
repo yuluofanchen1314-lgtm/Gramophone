@@ -19,7 +19,7 @@
     <string name="nas_test_lan">Test local</string>
     <string name="nas_test_relay">Test remote</string>
     <string name="nas_remove">Remove connection</string>
-    <string name="nas_remove_help">Remove this connection and its credentials from this device? Files on the NAS will be kept.</string>
+    <string name="nas_remove_help">Remove this connection, credentials and local index from this device? Files on the NAS will be kept.</string>
     <string name="nas_reload">Refresh folder</string>
     <string name="nas_empty">Connected. This folder is empty.</string>
     <string name="nas_session_only">Android 6 or later is needed to securely save connections. You can browse without saving.</string>
@@ -36,4 +36,22 @@
     <string name="nas_timeout">Connection timed out. Check the NAS or relay.</string>
     <string name="nas_too_large">This directory listing exceeds 4 MB. Try a smaller subfolder.</string>
     <string name="nas_connect_error">Connection failed. Check the network, address and WebDAV service.</string>
+    <string name="nas_scan">Scan music</string>
+    <string name="nas_index">Indexed songs</string>
+    <string name="nas_all">All NAS libraries</string>
+    <string name="nas_all_search">Search all NAS libraries</string>
+    <string name="nas_unscanned">No index yet</string>
+    <string name="nas_last_scan">%1$d songs · Scanned %2$s</string>
+    <string name="nas_scan_help">Choose a route to scan this music folder and its subfolders. Only directory metadata is read. Incomplete scans keep the last index.</string>
+    <string name="nas_scan_relay">Scan over remote access</string>
+    <string name="nas_scan_lan">Scan over local network</string>
+    <string name="nas_progress">%1$d folders · %2$d songs · %3$d folders left</string>
+    <string name="nas_search_hint">Song, artist, album or path</string>
+    <string name="nas_hits">%1$s · %2$d songs · Offline index</string>
+    <string name="nas_clear">Clear search</string>
+    <string name="nas_none">No matching songs in the index.</string>
+    <string name="nas_search_count">View NAS matches (%1$d)</string>
+    <string name="nas_profile_changed">Connection changed. Reopen NAS settings to refresh it.</string>
+    <string name="nas_index_error">Unable to read or update the local index. Check device storage.</string>
+    <string name="nas_limit">Scan limit reached. Use a smaller root folder. Your last index is unchanged.</string>
 </resources>

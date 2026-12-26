@@ -2,7 +2,7 @@
 
 在 Windows 上使用 PowerShell 7.4 或更新版本。使用项目的 JDK 21、Android SDK 和已有 Gradle 缓存，设置好 JAVA_HOME、ANDROID_HOME、GRADLE_USER_HOME，并在项目根目录配置个人版 package.properties。
 
-NAS 测试使用独立的随机测试密钥、临时连接配置和内存中的模拟 WebDAV 响应。它会打开连接管理页并检查加密保存、编辑、删除、目录浏览和返回，不会读取已有 NAS 连接或访问真实服务器。nas.png 仅包含测试地址。独立的 WebDAV 协议测试使用本机回环地址上的临时 HTTPS 服务。
+NAS 测试使用独立的随机测试密钥、临时连接配置和内存中的模拟 WebDAV 响应。它会打开连接管理页并检查加密保存、编辑、删除、目录浏览和返回，不会读取已有 NAS 连接或访问真实服务器。nas.png 仅包含测试地址。index.png 展示隔离测试库中的虚拟歌曲。还会验证递归扫描、中文搜索、子目录断线后重开数据库和删除连接时的索引清理。独立的 WebDAV 协议测试使用本机回环地址上的临时 HTTPS 服务。
 
 ## 准备
 

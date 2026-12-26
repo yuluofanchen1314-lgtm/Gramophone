@@ -13,6 +13,8 @@ import okhttp3.mockwebserver.SocketPolicy
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.akanework.gramophone.logic.library.DavEntry
+import org.akanework.gramophone.logic.library.NasScanner
+import org.akanework.gramophone.logic.library.ScanProgress
 import org.akanework.gramophone.logic.library.DavError
 import org.akanework.gramophone.logic.library.DavProfile
 import org.akanework.gramophone.logic.library.WebDavClient
@@ -55,6 +57,27 @@ class WebDavClientTest {
     private fun reply(body: String) {
         server.enqueue(MockResponse().setResponseCode(207)
             .setBody("""<d:multistatus xmlns:d="DAV:">$body</d:multistatus>"""))
+    }
+
+    @Test fun scanUsesOnlyDepthOneRequestsOverSelectedRoute() = runBlocking {
+        val root = "/relay/music/"
+        val child = url(root).newBuilder().addPathSegment("华语 + 1").addPathSegment("").build()
+        reply(row(root) + row(child.encodedPath) + row("cover.png", false))
+        reply(row(child.encodedPath) + row("Artist%20-%20Title.Flac", false)
+            .replace("</d:prop>", "<d:getetag>v9</d:getetag></d:prop>") + row("words.lrc", false))
+        val updates = mutableListOf<ScanProgress>()
+        val tracks = NasScanner(client).scan(profile, true) { updates.add(it) }.tracks
+        assertEquals(ScanProgress(2, 1, 0), updates.last())
+        assertEquals("华语 + 1/Artist - Title.Flac", tracks.single().key.value)
+        assertEquals("v9", tracks.single().etag)
+        assertEquals(2, server.requestCount)
+        for (path in listOf(root, child.encodedPath)) {
+            val req = server.takeRequest()
+            assertEquals(path, req.path)
+            assertEquals("PROPFIND", req.method)
+            assertEquals("1", req.getHeader("Depth"))
+            assertTrue(req.body.readUtf8().contains("getetag"))
+        }
     }
 
     @Test fun authenticatedListAndNestedUnicodePaths() = runBlocking {

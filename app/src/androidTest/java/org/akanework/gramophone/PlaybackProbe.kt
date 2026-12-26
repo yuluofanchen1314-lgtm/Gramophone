@@ -111,7 +111,7 @@ class PlaybackProbe : Instrumentation() {
                 ui { screen.finish() }
             }
             await("return from NAS settings") { activity.hasWindowFocus() && activity.getPlayer() != null }
-            report("PASS NAS settings, encrypted add/edit/remove and simulated WebDAV navigation")
+            report("PASS NAS settings, encrypted add/edit/remove, WebDAV scan, offline search and partial failure recovery")
         } finally {
             davProbe = null
             removeMonitor(monitor)

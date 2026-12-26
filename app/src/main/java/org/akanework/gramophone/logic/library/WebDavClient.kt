@@ -49,7 +49,7 @@ internal class DavProfile(
     }
 }
 
-internal data class DavEntry(val name: String, val directory: Boolean, val bytes: Long?)
+internal data class DavEntry(val name: String, val directory: Boolean, val bytes: Long?, val etag: String? = null)
 internal class DavError(val code: Int) : IOException()
 
 internal fun interface DavBrowser {
@@ -150,7 +150,10 @@ internal class WebDavClient(http: OkHttpClient = OkHttpClient()) : DavBrowser {
             val size = properties.firstNotNullOfOrNull {
                 it.children("getcontentlength").firstOrNull()?.textContent?.trim()?.toLongOrNull()
             }?.takeIf { it >= 0 }
-            entries[name] = DavEntry(name, folder, size)
+            val etag = properties.firstNotNullOfOrNull {
+                it.children("getetag").firstOrNull()?.textContent?.trim()
+            }
+            entries[name] = DavEntry(name, folder, size, etag)
         }
         if (!self) throw DavError(0)
         return entries.values.sortedWith(compareByDescending<DavEntry> { it.directory }
@@ -164,6 +167,6 @@ internal class WebDavClient(http: OkHttpClient = OkHttpClient()) : DavBrowser {
         private const val MAX_BYTES = 4L * 1024 * 1024
         private val ok = Regex("""^\s*HTTP/\S+\s+2\d\d(?:\s|$)""")
         private const val query = """<?xml version="1.0" encoding="utf-8"?>
-            <d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/></d:prop></d:propfind>"""
+            <d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getetag/></d:prop></d:propfind>"""
     }
 }

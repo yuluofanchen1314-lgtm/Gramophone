@@ -56,7 +56,9 @@ internal data class CatalogTrack(
     val album: String? = null,
     val durationMs: Long? = null,
     val mimeType: String? = null,
-    val modifiedSeconds: Long? = null
+    val modifiedSeconds: Long? = null,
+    val sizeBytes: Long? = null,
+    val etag: String? = null
 ) {
     companion object {
         fun fromDevice(item: MediaItem): CatalogTrack {

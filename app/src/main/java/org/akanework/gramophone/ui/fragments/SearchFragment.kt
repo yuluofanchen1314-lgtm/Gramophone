@@ -17,6 +17,8 @@
 
 package org.akanework.gramophone.ui.fragments
 
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -24,10 +26,16 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import androidx.core.widget.addTextChangedListener
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.appbar.AppBarLayout
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -36,6 +44,8 @@ import org.akanework.gramophone.logic.closeKeyboard
 import org.akanework.gramophone.logic.gramophoneApplication
 import org.akanework.gramophone.logic.enableEdgeToEdgePaddingListener
 import org.akanework.gramophone.logic.showKeyboard
+import org.akanework.gramophone.logic.library.DavProfileStore
+import org.akanework.gramophone.ui.fragments.settings.NasSettingsActivity
 import org.akanework.gramophone.logic.ui.MyRecyclerView
 import org.akanework.gramophone.ui.adapters.SongAdapter
 import org.akanework.gramophone.ui.adapters.Sorter
@@ -84,6 +94,37 @@ class SearchFragment : BaseFragment(true) {
         editText.setText(searchTextFlow.value)
         editText.addTextChangedListener { rawText ->
             searchTextFlow.value = rawText?.toString() ?: ""
+        }
+
+        // Keep index-only NAS matches out of the local playback queue.
+        if (Build.VERSION.SDK_INT >= 23) {
+            val nas = rootView.findViewById<Button>(R.id.nas_search)
+            nas.setOnClickListener {
+                startActivity(Intent(requireContext(), NasSettingsActivity::class.java)
+                    .putExtra(NasSettingsActivity.EXTRA_QUERY, searchTextFlow.value))
+            }
+            val catalog = mainActivity.gramophoneApplication.musicLibrary.catalog
+            val store = DavProfileStore(requireContext())
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    nas.visibility = View.GONE
+                    try {
+                        val sources = store.load().map { it.source }.toSet()
+                        if (sources.isEmpty()) return@repeatOnLifecycle
+                        searchTextFlow.collectLatest { query ->
+                            delay(180)
+                            val hits = catalog.searchNas(sources, query, countOnly = true).total
+                            nas.text = getString(R.string.nas_search_count, hits)
+                            nas.visibility = if (hits > 0) View.VISIBLE else View.GONE
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // A locked keystore or inaccessible index must not interrupt local search.
+                        nas.visibility = View.GONE
+                    }
+                }
+            }
         }
 
         returnButton.setOnClickListener {
