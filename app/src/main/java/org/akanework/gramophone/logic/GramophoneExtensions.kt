@@ -111,7 +111,10 @@ import java.util.Locale
 import kotlin.math.max
 
 fun Player.playOrPause() {
-    if (playWhenReady) {
+    if (playbackState == Player.STATE_IDLE && currentMediaItem?.mediaId?.startsWith("Nas:") == true) {
+        prepare()
+        play()
+    } else if (playWhenReady) {
         if (playbackState == Player.STATE_ENDED)
             seekToDefaultPosition()
         else

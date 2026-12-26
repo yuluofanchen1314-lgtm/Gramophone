@@ -191,7 +191,7 @@ class FullBottomSheet
         object : SeekBar.OnSeekBarChangeListener, Slider.OnSliderTouchListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
-                    val dest = instance?.mediaMetadata?.durationMs
+                    val dest = instance?.contentDuration?.takeIf { it > 0 } ?: instance?.mediaMetadata?.durationMs
                     if (dest != null) {
                         bottomSheetFullPosition.text =
                             CalculationUtils.convertDurationToTimeStamp((progress.toLong()))
@@ -545,7 +545,7 @@ class FullBottomSheet
 
         bottomSheetFullSlider.addOnChangeListener { _, value, isUser ->
             if (isUser) {
-                val dest = instance?.mediaMetadata?.durationMs
+                val dest = instance?.contentDuration?.takeIf { it > 0 } ?: instance?.mediaMetadata?.durationMs
                 if (dest != null) {
                     bottomSheetFullPosition.text =
                         CalculationUtils.convertDurationToTimeStamp((value).toLong())
@@ -1476,10 +1476,7 @@ class FullBottomSheet
                 mediaItem?.mediaMetadata?.title ?: "",
                 skipAnimation = firstTime
             )
-            bottomSheetFullSubtitle.setTextAnimation(
-                mediaItem?.mediaMetadata?.artist ?: context.getString(R.string.unknown_artist),
-                skipAnimation = firstTime
-            )
+            updateSubtitle(mediaItem)
             updateDuration()
         }
     }
@@ -1543,9 +1540,29 @@ class FullBottomSheet
         bottomSheetFavoriteButton.addOnCheckedChangeListener(this) // see onCheckedChanged
     }
 
+    private fun updateSubtitle(item: MediaItem?) {
+        val nas = item?.mediaId?.startsWith("Nas:") == true
+        val text = when {
+            nas && instance?.playerError != null -> context.getString(R.string.nas_failed)
+            nas && instance?.playbackState == Player.STATE_BUFFERING -> context.getString(R.string.nas_buffering)
+            else -> item?.mediaMetadata?.artist ?: context.getString(R.string.unknown_artist)
+        }
+        bottomSheetFullSubtitle.setTextAnimation(text, skipAnimation = firstTime || nas)
+    }
+
     private fun updateDuration() {
         val duration = instance?.contentDuration?.let { if (it == C.TIME_UNSET) null else it }
             ?: instance?.currentMediaItem?.mediaMetadata?.durationMs
+        val nas = instance?.currentMediaItem?.mediaId?.startsWith("Nas:") == true
+        val enabled = !nas || (duration != null && instance?.isCurrentMediaItemSeekable == true)
+        bottomSheetFullSlider.isEnabled = enabled
+        bottomSheetFullSeekBar.isEnabled = enabled
+        if (nas && duration == null) {
+            bottomSheetFullDuration.text = "–:––"
+            bottomSheetFullSeekBar.max = 1
+            bottomSheetFullSlider.value = 0f
+            bottomSheetFullSlider.valueTo = 1f
+        }
         if (duration != null && duration.toInt() != bottomSheetFullSeekBar.max) {
             bottomSheetFullDuration.setTextAnimation(
                 CalculationUtils.convertDurationToTimeStamp(duration)
@@ -1612,6 +1629,11 @@ class FullBottomSheet
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
+        val item = instance?.currentMediaItem
+        if (item?.mediaId?.startsWith("Nas:") == true) {
+            updateSubtitle(item)
+            updateDuration()
+        }
         if (instance?.isPlaying == true) {
             if (bottomSheetFullControllerButton.getTag(R.id.play_next) as Int? != 1) {
                 bottomSheetFullControllerButton.icon =

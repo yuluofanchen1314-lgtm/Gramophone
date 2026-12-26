@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.gramophoneApplication
+import org.akanework.gramophone.logic.library.CatalogTrack
 import org.akanework.gramophone.logic.library.MusicCatalog
 import org.akanework.gramophone.logic.library.MusicSource
 import org.akanework.gramophone.logic.library.NasScanner
@@ -81,6 +82,7 @@ internal class NasModel(
     private var request: Job? = null
     var pendingLan: DavProfile? = null
     var pendingScan = false
+    var pendingSong: CatalogTrack? = null
     var stats by mutableStateOf(emptyMap<MusicSource.Nas, MusicCatalog.NasStats>())
         private set
     var progress by mutableStateOf<ScanProgress?>(null)

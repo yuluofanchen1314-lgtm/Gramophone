@@ -69,6 +69,12 @@ import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.Util
 import androidx.media3.common.util.Util.isBitmapFactorySupportedMimeType
+import androidx.media3.datasource.DataSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import org.akanework.gramophone.logic.library.DavProfileStore
+import org.akanework.gramophone.logic.library.NasDataSource
+import org.akanework.gramophone.logic.library.NasRetryPolicy
+import org.akanework.gramophone.logic.library.PlaybackRoute
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -155,6 +161,12 @@ import kotlin.random.Random
 class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Listener,
     MediaLibraryService.MediaLibrarySession.Callback, Player.Listener, AnalyticsListener,
     SharedPreferences.OnSharedPreferenceChangeListener {
+
+    private val nasSources = DataSource.Factory {
+        NasDataSource(gramophoneApplication.musicLibrary.catalog, {
+            if (Build.VERSION.SDK_INT >= 23) DavProfileStore(this).load() else emptyList()
+        })
+    }
 
     companion object {
         private const val TAG = "GramoPlaybackService"
@@ -393,7 +405,14 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
                     GramophoneExtractorsFactory().also {
                         it.setConstantBitrateSeekingEnabled(true)
                         it.setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
-                    })
+                    },
+                    // Use native seek tables / CBR for streaming. Building a full MP3
+                    // index on a long forward seek would download the intervening audio.
+                    ProgressiveMediaSource.Factory(
+                        DataSource.Factory { nasSources.createDataSource() },
+                        GramophoneExtractorsFactory().apply { setConstantBitrateSeekingEnabled(true) }
+                    ).setLoadErrorHandlingPolicy(NasRetryPolicy())
+                )
             )
                 .setWakeMode(C.WAKE_MODE_LOCAL)
                 .setAudioAttributes(
@@ -610,7 +629,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
                                 it.connectionHints
                                     .getBoolean("PrepareWhenReady", false)
                             } != null) {
-                            handler.post { endedWorkaroundPlayer?.prepare() }
+                            handler.post { prepareLocalQueue() }
                         }
                     }
                 } else
@@ -797,6 +816,14 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaSession
 
+    // A controller attaches on every activity start. Do not fetch a paused NAS
+    // queue (or restart an exhausted retry cycle) until an explicit play request.
+    private fun prepareLocalQueue() {
+        val player = endedWorkaroundPlayer ?: return
+        if (player.currentMediaItem?.localConfiguration?.uri?.scheme != PlaybackRoute.SCHEME)
+            player.prepare()
+    }
+
     // Configure commands available to the controller in onConnect()
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo)
             : MediaSession.ConnectionResult {
@@ -820,7 +847,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         if (controller.connectionHints.getBoolean("PrepareWhenReady", false) &&
             endedWorkaroundPlayer?.currentTimeline?.isEmpty == false
         ) {
-            handler.post { this.controller?.prepare() }
+            handler.post { prepareLocalQueue() }
         }
         availableSessionCommands.add(SessionCommand(SERVICE_SET_TIMER, Bundle.EMPTY))
         availableSessionCommands.add(SessionCommand(SERVICE_QUERY_TIMER, Bundle.EMPTY))
@@ -1398,7 +1425,8 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
             bitrate = null
             bitrateFetcher.launch {
-                bitrate = mediaItem?.getBitrate(this@GramophonePlaybackService) // TODO subtract cover size
+                bitrate = if (mediaItem?.localConfiguration?.uri?.scheme == PlaybackRoute.SCHEME) null
+                    else mediaItem?.getBitrate(this@GramophonePlaybackService)
                 this@GramophonePlaybackService.mediaSession?.broadcastCustomCommand(
                     SessionCommand(SERVICE_GET_AUDIO_FORMAT, Bundle.EMPTY),
                     Bundle.EMPTY
@@ -1474,6 +1502,10 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         lifecycleScope.launch(Dispatchers.Default) {
             try {
                 val result = mediaItems.flatMap {
+                    if (it.localConfiguration?.uri?.scheme == PlaybackRoute.SCHEME &&
+                        controller.uid != android.os.Process.myUid()) {
+                        throw UnsupportedOperationException("Private library")
+                    }
                     if (it.localConfiguration != null)
                         listOf(it)
                     else if (it.mediaId != MediaItem.DEFAULT_MEDIA_ID)

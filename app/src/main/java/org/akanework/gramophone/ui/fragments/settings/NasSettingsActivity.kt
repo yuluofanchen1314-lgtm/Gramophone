@@ -2,6 +2,17 @@
 package org.akanework.gramophone.ui.fragments.settings
 
 import android.Manifest
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.media3.common.Player
+import kotlinx.coroutines.delay
+import org.akanework.gramophone.logic.library.CatalogTrack
+import org.akanework.gramophone.logic.library.PlaybackRoute
+import org.akanework.gramophone.logic.library.playable
+import org.akanework.gramophone.logic.playOrPause
+import org.akanework.gramophone.logic.setMediaItemsWithTitle
+import org.akanework.gramophone.logic.utils.CalculationUtils
+import org.akanework.gramophone.ui.MediaControllerViewModel
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -41,22 +52,44 @@ import org.akanework.gramophone.ui.GramophoneTheme
 
 class NasSettingsActivity : BaseComposeActivity() {
     internal val model by viewModels<NasModel>()
+    private val controls by viewModels<MediaControllerViewModel>()
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val profile = model.pendingLan
+        val song = model.pendingSong
+        model.pendingSong = null
         model.pendingLan = null
         if (!granted) model.error = R.string.nas_permission
+        else if (song != null) play(song, false)
         else if (profile != null) {
             if (model.pendingScan) model.scan(profile, false) else model.browse(profile, false)
         }
         model.pendingScan = false
     }
 
-    private fun connect(profile: DavProfile, external: Boolean, scan: Boolean = false) {
+    internal fun play(song: CatalogTrack, external: Boolean) {
+        val profile = model.profiles.singleOrNull { it.source == song.key.source } ?: return
+        connect(profile, external, song = song)
+    }
+
+    private fun connect(profile: DavProfile, external: Boolean, scan: Boolean = false,
+                        song: CatalogTrack? = null) {
         if (!external && Build.VERSION.SDK_INT >= 37 &&
             checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
             model.pendingLan = profile
             model.pendingScan = scan
+            model.pendingSong = song
             permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        } else if (song != null) {
+            val player = controls.get()
+            if (player == null) {
+                model.error = R.string.nas_player_unavailable
+                return
+            }
+            model.error = null
+            val route = if (external) PlaybackRoute.RELAY else PlaybackRoute.LAN
+            player.setMediaItemsWithTitle(listOf(song.playable(route)), 0, profile.name)
+            player.prepare()
+            player.play()
         } else if (scan) model.scan(profile, external) else model.browse(profile, external)
     }
 
@@ -67,6 +100,7 @@ class NasSettingsActivity : BaseComposeActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycle.addObserver(controls)
         setContent {
             GramophoneTheme {
                 BackHandler { back() }
@@ -221,6 +255,7 @@ class NasSettingsActivity : BaseComposeActivity() {
                     Icon(Icons.Default.Clear, stringResource(R.string.nas_clear))
                 }
             })
+        StreamControls()
         if (results == null) {
             if (model.error == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
             return
@@ -231,7 +266,29 @@ class NasSettingsActivity : BaseComposeActivity() {
         key(query.text) {
             LazyColumn {
                 items(results.tracks, key = { it.key.mediaId }) { row ->
+                    val profile = model.profiles.firstOrNull { it.source == row.key.source }
+                        ?: return@items
+                    var choosing by remember { mutableStateOf(false) }
+                    if (choosing) AlertDialog(onDismissRequest = { choosing = false },
+                        title = { Text(row.title.orEmpty()) },
+                        text = {
+                            Column {
+                                for (relay in listOf(false, true)) {
+                                    TextButton(onClick = { choosing = false; play(row, relay) }) {
+                                        Text(stringResource(if (relay) R.string.nas_play_relay else R.string.nas_play_lan))
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { choosing = false }) { Text(stringResource(android.R.string.cancel)) }
+                        })
                     ListItem(
+                        modifier = Modifier.clickable {
+                            if (profile.lan.isNotBlank() && profile.relay.isNotBlank()) choosing = true
+                            else play(row, profile.lan.isBlank())
+                        },
+                        leadingContent = { Icon(Icons.Default.PlayArrow, stringResource(R.string.nas_play)) },
                         headlineContent = { Text(row.title.orEmpty()) },
                         overlineContent = {
                             Text(listOfNotNull(names[row.key.source], row.artist, row.album).joinToString("  ·  "))
@@ -246,6 +303,69 @@ class NasSettingsActivity : BaseComposeActivity() {
                         })
                 }
             }
+        }
+    }
+
+    private data class StreamState(
+        val id: String, val title: String, val playing: Boolean, val status: Int?,
+        val position: Long, val duration: Long, val buffered: Long, val seekable: Boolean
+    )
+
+    @Composable
+    private fun StreamControls() {
+        var state by remember { mutableStateOf<StreamState?>(null) }
+        LaunchedEffect(Unit) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    val player = controls.get()
+                    val item = player?.currentMediaItem
+                    state = if (player == null || item == null || !item.mediaId.startsWith("Nas:")) null else {
+                        val status = when {
+                            player.playerError != null -> R.string.nas_failed
+                            player.playbackState == Player.STATE_BUFFERING -> R.string.nas_buffering
+                            else -> null
+                        }
+                        StreamState(item.mediaId, item.mediaMetadata.title.toString(),
+                            player.playWhenReady && player.playbackState != Player.STATE_ENDED &&
+                                player.playerError == null, status, player.currentPosition,
+                            player.duration, player.bufferedPosition, player.isCurrentMediaItemSeekable)
+                    }
+                    delay(300)
+                }
+            }
+        }
+        val now = state ?: return
+        var drag by remember(now.id) { mutableStateOf<Float?>(null) }
+        val end = now.duration.coerceAtLeast(1).toFloat()
+        val position = drag ?: now.position.toFloat()
+        val label = now.status?.let { stringResource(it) }
+            ?: if (now.duration > 0) CalculationUtils.convertDurationToTimeStamp(position.toLong()) +
+                " / " + CalculationUtils.convertDurationToTimeStamp(now.duration) else ""
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = {
+                    controls.get()?.takeIf { it.currentMediaItem?.mediaId == now.id }?.playOrPause()
+                }) {
+                    Icon(if (now.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        stringResource(if (now.playing) R.string.nas_pause else R.string.nas_play))
+                }
+                Text(now.title, Modifier.weight(1f), maxLines = 1)
+                Text(label, style = MaterialTheme.typography.bodySmall,
+                    color = if (now.status == R.string.nas_failed) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.primary)
+            }
+            if (now.duration > 0) {
+                LinearProgressIndicator(progress = { (now.buffered / end).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth())
+                Slider(value = position.coerceIn(0f, end), onValueChange = { drag = it },
+                    valueRange = 0f..end, enabled = now.seekable,
+                    onValueChangeFinished = {
+                        val player = controls.get()
+                        if (player?.currentMediaItem?.mediaId == now.id)
+                            drag?.let { player.seekTo(it.toLong()) }
+                        drag = null
+                    })
+            } else if (now.status == R.string.nas_buffering) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
     }
 

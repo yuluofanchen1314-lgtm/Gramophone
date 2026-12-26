@@ -24,6 +24,16 @@ internal fun interface NasRoute {
     fun uriFor(key: TrackKey): Uri
 }
 
+internal fun CatalogTrack.playable(route: NasRoute) = MediaItem.Builder()
+    .setMediaId(key.mediaId)
+    .setUri(route.uriFor(key))
+    .setMimeType(mimeType)
+    .setMediaMetadata(MediaMetadata.Builder()
+        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).setIsPlayable(true).setIsBrowsable(false)
+        .setTitle(title ?: key.value.substringAfterLast('/')).setArtist(artist)
+        .setAlbumTitle(album).setDurationMs(durationMs).build())
+    .build()
+
 /** Live, playable items are separate from offline catalog records. */
 internal class MusicLibrary(
     val deviceSongs: Flow<List<MediaItem>>,
@@ -41,16 +51,6 @@ internal class MusicLibrary(
         }.flowOn(Dispatchers.IO)
         previous.combine(remote) { first, second -> first + second }
     }
-
-    private fun CatalogTrack.playable(route: NasRoute) = MediaItem.Builder()
-        .setMediaId(key.mediaId)
-        .setUri(route.uriFor(key))
-        .setMimeType(mimeType)
-        .setMediaMetadata(MediaMetadata.Builder()
-            .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).setIsPlayable(true).setIsBrowsable(false)
-            .setTitle(title ?: key.value.substringAfterLast('/')).setArtist(artist)
-            .setAlbumTitle(album).setDurationMs(durationMs).build())
-        .build()
 
     // One writer per application. Coalesce pending refreshes without blocking UI or playback.
     private val scans = Channel<List<MediaItem>>(Channel.CONFLATED)

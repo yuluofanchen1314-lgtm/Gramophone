@@ -54,4 +54,11 @@
     <string name="nas_profile_changed">连接已更改，请重新打开 NAS 音乐库。</string>
     <string name="nas_index_error">无法读取或更新本机索引，请检查设备存储空间。</string>
     <string name="nas_limit">已达到扫描上限，请选择更小的根目录。上次索引已保留。</string>
+    <string name="nas_play">播放</string>
+    <string name="nas_pause">暂停</string>
+    <string name="nas_play_lan">通过内网播放</string>
+    <string name="nas_play_relay">通过外网播放</string>
+    <string name="nas_buffering">正在缓冲…</string>
+    <string name="nas_failed">播放失败，点播放重试</string>
+    <string name="nas_player_unavailable">播放器未连接，请稍后重试。</string>
 </resources>

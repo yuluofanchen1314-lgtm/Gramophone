@@ -1,5 +1,6 @@
 package org.akanework.gramophone.logic.utils.exoplayer
 
+import org.akanework.gramophone.logic.library.PlaybackRoute
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaItem.SubtitleConfiguration
@@ -33,7 +34,8 @@ import java.io.IOException
 @Suppress("unused")
 class GramophoneMediaSourceFactory(
     private var dataSourceFactory: DataSource.Factory,
-    extractorsFactory: ExtractorsFactory
+    extractorsFactory: ExtractorsFactory,
+    private val nasFactory: MediaSource.Factory? = null
 ) : MediaSource.Factory {
     private val delegateFactoryLoader: DelegateFactoryLoader =
         DelegateFactoryLoader(extractorsFactory, SubtitleParser.Factory.UNSUPPORTED)
@@ -116,6 +118,9 @@ class GramophoneMediaSourceFactory(
         var mediaItem = inMediaItem
         Assertions.checkNotNull(mediaItem.localConfiguration)
         val scheme = mediaItem.localConfiguration!!.uri.scheme
+        if (scheme == PlaybackRoute.SCHEME && nasFactory != null) {
+            return nasFactory.createMediaSource(mediaItem)
+        }
         if (scheme != null && (scheme == "ssai")) {
             return Assertions.checkNotNull(this.serverSideAdInsertionMediaSourceFactory)
                 .createMediaSource(mediaItem)

@@ -50,6 +50,8 @@ class PlaybackProbe : Instrumentation() {
     private lateinit var first: String
     private lateinit var second: String
     private var originalPosition: Long? = null
+    private var savedQueue: List<MediaItem>? = null
+    private var savedIndex = 0
     private val handler = Handler(Looper.getMainLooper())
     private val service: Player get() = checkNotNull(
         GramophonePlaybackService.instanceForWidgetAndLyricsOnly?.endedWorkaroundPlayer
@@ -111,6 +113,7 @@ class PlaybackProbe : Instrumentation() {
                 ui { screen.finish() }
             }
             await("return from NAS settings") { activity.hasWindowFocus() && activity.getPlayer() != null }
+            report("PASS NAS streaming, interrupted transfer resume, buffering, forward and paused backward seek, slider drag")
             report("PASS NAS settings, encrypted add/edit/remove, WebDAV scan, offline search and partial failure recovery")
         } finally {
             davProbe = null
@@ -197,6 +200,26 @@ class PlaybackProbe : Instrumentation() {
         activity = checkNotNull(waitForMonitorWithTimeout(monitor, 30000) as? MainActivity) {
             "No foreground launch from the host within 30 seconds"
         }
+        args.getString("temporaryCount")?.toInt()?.let { count ->
+            await("original queue loaded") {
+                activity.hasWindowFocus() && activity.getPlayer()?.mediaItemCount == count &&
+                    GramophonePlaybackService.instanceForWidgetAndLyricsOnly?.endedWorkaroundPlayer != null
+            }
+            val item = runBlocking {
+                withTimeout(10_000) { checkNotNull(activity.gramophoneApplication.musicLibrary.resolve(first)) }
+            }
+            ui {
+                val player = service
+                check(!player.playWhenReady && !player.shuffleModeEnabled && player.mediaItemCount == count)
+                val items = List(count) { player.getMediaItemAt(it) }
+                check(items.all { it.mediaId.startsWith("MediaStore:") })
+                savedIndex = player.currentMediaItemIndex
+                savedQueue = items
+                originalPosition = player.currentPosition
+                player.setMediaItem(item)
+                player.prepare()
+            }
+        }
         await("paused test song restored") {
             activity.hasWindowFocus() && activity.getPlayer()?.currentMediaItem?.mediaId == first &&
                 GramophonePlaybackService.instanceForWidgetAndLyricsOnly?.endedWorkaroundPlayer != null
@@ -207,7 +230,7 @@ class PlaybackProbe : Instrumentation() {
                 player.currentMediaItem?.mediaId == first && !player.shuffleModeEnabled) {
                 "Start with just the first test track paused, shuffle off"
             }
-            originalPosition = player.currentPosition
+            if (savedQueue == null) originalPosition = player.currentPosition
             player.prepare()
             player.seekTo(61000)
         }
@@ -469,6 +492,11 @@ class PlaybackProbe : Instrumentation() {
         ui {
             val p = service
             p.pause()
+            savedQueue?.let {
+                p.setMediaItems(it, savedIndex, position)
+                p.prepare()
+                return@ui
+            }
             check(p.mediaItemCount in 1..2 && p.getMediaItemAt(0).mediaId == first)
             if (p.mediaItemCount == 2) {
                 check(p.getMediaItemAt(1).mediaId == second)
@@ -476,9 +504,11 @@ class PlaybackProbe : Instrumentation() {
             }
             p.seekTo(0, position)
         }
+        val expected = savedQueue?.map { it.mediaId } ?: listOf(first)
         await("restored queue") {
-            !service.playWhenReady && service.mediaItemCount == 1 &&
-                service.currentMediaItem?.mediaId == first && abs(service.currentPosition - position) < 500
+            !service.playWhenReady && service.currentMediaItemIndex == savedIndex &&
+                List(service.mediaItemCount) { service.getMediaItemAt(it).mediaId } == expected &&
+                abs(service.currentPosition - position) < 500
         }
         // A paused seek does not trigger onIsPlayingChanged. Flush the normal player store
         // before Android terminates this instrumented process, then check it again on restart.
@@ -496,6 +526,7 @@ class PlaybackProbe : Instrumentation() {
         val store = targetContext.getSharedPreferences("LastPlayedManager", Context.MODE_PRIVATE)
         check(!save.isCancelled && store.edit().commit() &&
             abs(store.getLong("last_played_pos", -10000) - position) < 500) { "Queue was not saved" }
+        check(store.getInt("last_played_idx", -1) == savedIndex)
         report("RESTORED_MS=$position")
     }
 

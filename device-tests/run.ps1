@@ -94,8 +94,13 @@ if (!(Invoke-Phone shell pm list instrumentation | Select-String -SimpleMatch "$
 Assert-Ready
 Open-Player
 $before = Wait-ForPlayer
-if ($before.State -notin 'PAUSED','NONE','STOPPED' -or $before.Count -ne 1) {
-    throw 'Keep only the first fixture paused in the queue'
+$expectedCount = 1
+if ($env:GRAMOPHONE_TEST_QUEUE_COUNT) {
+    if ($env:GRAMOPHONE_TEST_QUEUE_COUNT -notmatch '^[1-9][0-9]{0,2}$') { throw 'Invalid temporary queue size' }
+    $expectedCount = [int]$env:GRAMOPHONE_TEST_QUEUE_COUNT
+}
+if ($before.State -notin 'PAUSED','NONE','STOPPED' -or $before.Count -ne $expectedCount) {
+    throw "Expected a paused queue with $expectedCount track(s)"
 }
 $reports = Join-Path $root 'build/phone-probe'
 $folder = Join-Path $reports (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
@@ -107,6 +112,9 @@ function Write-ProbeLog([string]$Line) {
     Write-Host $Line
 }
 $flags = foreach ($key in 'first','second','body','line1','line2') { '-e'; $key; [string]$config.$key }
+if ($env:GRAMOPHONE_TEST_QUEUE_COUNT) {
+    $flags += @('-e', 'temporaryCount', [string]$expectedCount)
+}
 if ($null -ne $config.coverRgb) {
     if ($config.coverRgb -isnot [string] -or $config.coverRgb -notmatch '^[a-fA-F0-9]{6}\z') {
         throw 'Expected a six-digit RGB value for coverRgb'
@@ -125,7 +133,7 @@ try {
     if ($LASTEXITCODE -or !$started) { throw 'Instrumentation did not start' }
     $lines = Get-Content -LiteralPath $log
     foreach ($line in $lines) {
-        if ($line -match '^FRAME (index|nas|resources|cover|reading|description|end|before|after|failure)$') {
+        if ($line -match '^FRAME (stream|index|nas|resources|cover|reading|description|end|before|after|failure)$') {
             $name = $Matches[1]
             $destination = Join-Path $folder "$name.png"
             & $adb -s $Serial exec-out run-as $package cat "cache/gp-probe-$name.png" > $destination
@@ -136,11 +144,11 @@ try {
     }
     Open-Player
     $after = Wait-ForPlayer
-    if ($after.Count -ne 1 -or $after.State -notin 'PAUSED','NONE','STOPPED' -or
+    if ($after.Count -ne $before.Count -or $after.State -notin 'PAUSED','NONE','STOPPED' -or
         $after.Track -cne $before.Track -or [math]::Abs($after.Position - $before.Position) -gt 500) {
         throw "Restart did not restore the original paused track. Count=$($after.Count) Position=$($after.Position)"
     }
-    Write-ProbeLog "PASS restarted with one paused track at $($after.Position) ms"
+    Write-ProbeLog "PASS restarted with $($after.Count) paused track(s) at $($after.Position) ms"
     if ($lines -notcontains 'PROBE_PASS') { throw 'See failure details in result.log' }
     Write-ProbeLog 'RESULT PASS'
 } catch {
@@ -154,7 +162,7 @@ try {
     } | Sort-Object Name -Descending | Select-Object -Skip 5 | ForEach-Object {
         $old = $_.FullName
         Get-ChildItem -LiteralPath $old -File | Where-Object {
-            $_.Name -match '^(result\.log|(index|nas|resources|cover|reading|description|end|before|after|failure)\.png)$' -and !$_.LinkType
+            $_.Name -match '^(result\.log|(stream|index|nas|resources|cover|reading|description|end|before|after|failure)\.png)$' -and !$_.LinkType
         } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
         if (!(Get-ChildItem -Force -LiteralPath $old)) { [IO.Directory]::Delete($old, $false) }
     }

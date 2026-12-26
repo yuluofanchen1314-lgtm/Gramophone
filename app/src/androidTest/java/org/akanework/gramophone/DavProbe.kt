@@ -41,7 +41,7 @@ internal class DavProbe(private val app: Application) : ViewModelProvider.Factor
                 val child = if (nested) "许嵩-半城烟沙.flac" else "Album/"
                 val kind = if (nested) "" else "<d:collection/>"
                 fun extra(name: String) = """<d:response><d:href>$path$name</d:href>
-                    <d:propstat><d:prop><d:resourcetype/><d:getcontentlength>6543210</d:getcontentlength></d:prop>
+                    <d:propstat><d:prop><d:resourcetype/><d:getcontentlength>${NasStreamProbe.SIZE}</d:getcontentlength></d:prop>
                     <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"""
                 val xml = """<d:multistatus xmlns:d="DAV:">
                     <d:response><d:href>$path</d:href><d:propstat><d:prop>
@@ -50,7 +50,7 @@ internal class DavProbe(private val app: Application) : ViewModelProvider.Factor
                     <d:response><d:href>$path$child</d:href><d:propstat><d:prop>
                     <d:resourcetype>$kind</d:resourcetype></d:prop>
                     <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
-                    ${if (nested) extra("许嵩-雅俗共赏.mp3") + extra("封面.jpg") + extra("半城烟沙.lrc") else ""}
+                    ${if (nested) extra("许嵩-雅俗共赏.wav") + extra("封面.jpg") + extra("半城烟沙.lrc") else ""}
                     </d:multistatus>"""
                 Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(207)
                     .message("Multi-Status").body(xml.toResponseBody()).build()
@@ -110,6 +110,9 @@ internal class DavProbe(private val app: Application) : ViewModelProvider.Factor
         await("NAS artist search") { model.query?.matches?.total == 2 }
         Thread.sleep(500)
         capture("index")
+        lateinit var song: org.akanework.gramophone.logic.library.CatalogTrack
+        ui { song = model.query!!.matches!!.tracks.single { it.key.value.endsWith(".wav") } }
+        NasStreamProbe.verify(screen, song, catalog, DavProfileStore(app, alias), secret, ui, await, capture)
         ui { model.search(null, "半城") }
         await("NAS title search") { model.query?.matches?.tracks?.singleOrNull()?.title == "半城烟沙" }
         offline = true

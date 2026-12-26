@@ -54,4 +54,11 @@
     <string name="nas_profile_changed">Connection changed. Reopen NAS settings to refresh it.</string>
     <string name="nas_index_error">Unable to read or update the local index. Check device storage.</string>
     <string name="nas_limit">Scan limit reached. Use a smaller root folder. Your last index is unchanged.</string>
+    <string name="nas_play">Play</string>
+    <string name="nas_pause">Pause</string>
+    <string name="nas_play_lan">Play over LAN</string>
+    <string name="nas_play_relay">Play remotely</string>
+    <string name="nas_buffering">Buffering…</string>
+    <string name="nas_failed">Failed · tap play to retry</string>
+    <string name="nas_player_unavailable">Player unavailable. Try again shortly.</string>
 </resources>
