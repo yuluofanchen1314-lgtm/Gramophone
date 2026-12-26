@@ -59,6 +59,8 @@ import org.akanework.gramophone.ui.LyricWidgetProvider
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import org.lsposed.hiddenapibypass.LSPass
 import org.nift4.gramophone.hificore.UacManager
+import org.akanework.gramophone.logic.library.MusicCatalog
+import org.akanework.gramophone.logic.library.MusicLibrary
 import uk.akane.libphonograph.reader.FlowReader
 import java.io.File
 import java.io.IOException
@@ -107,6 +109,9 @@ class GramophoneApplication : Application(), SingletonImageLoader.Factory,
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             Environment.DIRECTORY_RECORDINGS else "Recordings"
     )
+    internal val musicLibrary by lazy {
+        MusicLibrary(reader.songListFlow, MusicCatalog(this), CoroutineScope(Dispatchers.IO))
+    }
     lateinit var reader: FlowReader
         private set
     lateinit var uacManager: UacManager
@@ -243,7 +248,8 @@ class GramophoneApplication : Application(), SingletonImageLoader.Factory,
             whiteListSetFlow,
             if (hasScopedStorageWithMediaTypes()) MutableStateFlow(null) else
                 shouldUseEnhancedCoverReadingFlow!!,
-            recentlyAddedFilterSecondFlow
+            recentlyAddedFilterSecondFlow,
+            onDeviceScan = { musicLibrary.onDeviceScan(it) }
         )
         // Set application theme when launching.
         when (prefs.getString("theme_mode", "0")) {

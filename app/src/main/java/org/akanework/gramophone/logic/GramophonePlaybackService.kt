@@ -671,8 +671,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         }
         val completion = SettableFuture.create<SessionResult>()
         lifecycleScope.launch(Dispatchers.Default) {
-            val item = gramophoneApplication.reader.songListFlow.map {
-                it.find { s -> s.mediaId == mediaId } }.first()
+            val item = gramophoneApplication.musicLibrary.resolve(mediaId)
             if (item == null) {
                 completion.set(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
                 return@launch
@@ -1478,8 +1477,7 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
                     if (it.localConfiguration != null)
                         listOf(it)
                     else if (it.mediaId != MediaItem.DEFAULT_MEDIA_ID)
-                        gramophoneApplication.reader.songListFlow.first()
-                            .filter { m -> m.mediaId == it.mediaId }
+                        listOfNotNull(gramophoneApplication.musicLibrary.resolve(it.mediaId))
                     else if (it.requestMetadata.searchQuery != null)
                         searchForMediaItem(it)
                     else
@@ -1508,23 +1506,8 @@ class GramophonePlaybackService : MediaLibraryService(), MediaSessionService.Lis
         }
     }
 
-    private suspend fun searchForMediaItem(item: MediaItem): List<MediaItem> {
-        val text = item.requestMetadata.searchQuery?.trim() ?: ""
-        val list = gramophoneApplication.reader.songListFlow.first()
-        // TODO support focus and sub queries (see MainActivity)
-        return if (text == "") list else list.filter {
-            // TODO sort results by match quality? (using raw=natural order)
-            // TODO this is copied directly from SearchFragment, which should probably call into
-            //  here for its search needs instead in the future
-            val isMatchingTitle =
-                it.mediaMetadata.title?.contains(text, true) == true
-            val isMatchingAlbum =
-                it.mediaMetadata.albumTitle?.contains(text, true) == true
-            val isMatchingArtist =
-                it.mediaMetadata.artist?.contains(text, true) == true
-            isMatchingTitle || isMatchingAlbum || isMatchingArtist
-        }
-    }
+    private suspend fun searchForMediaItem(item: MediaItem): List<MediaItem> =
+        gramophoneApplication.musicLibrary.search(item.requestMetadata.searchQuery.orEmpty())
 
     override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
         refreshMediaButtonCustomLayout()

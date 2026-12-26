@@ -625,7 +625,8 @@ internal object Reader {
             root,
             shallowRoot,
             folders,
-            foldersForWhitelist
+            foldersForWhitelist,
+            hasSongSnapshot = cursor != null
         )
     }
 

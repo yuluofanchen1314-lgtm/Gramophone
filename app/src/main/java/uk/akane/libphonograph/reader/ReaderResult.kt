@@ -38,7 +38,8 @@ data class ReaderResult(
     val folderStructure: FileNode?,
     val shallowFolder: FileNode?,
     val folders: Set<String>?,
-    val foldersForWhitelist: Set<String>?
+    val foldersForWhitelist: Set<String>?,
+    val hasSongSnapshot: Boolean = false
 ) {
     companion object {
         fun emptyReaderResult() = ReaderResult(

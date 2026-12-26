@@ -41,7 +41,8 @@ import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.getBooleanStrict
 import org.akanework.gramophone.logic.getFile
 import org.akanework.gramophone.logic.gramophoneApplication
-import org.akanework.gramophone.logic.requireMediaStoreId
+import org.akanework.gramophone.logic.library.TrackKey
+import org.akanework.gramophone.logic.toMediaStoreId
 import org.akanework.gramophone.logic.setMediaItemsSeamlessly
 import org.akanework.gramophone.logic.ui.MyRecyclerView
 import org.akanework.gramophone.logic.utils.SongStatusReader
@@ -58,7 +59,6 @@ import uk.akane.libphonograph.items.albumYear
 import uk.akane.libphonograph.items.artistId
 import uk.akane.libphonograph.items.modifiedDate
 import uk.akane.libphonograph.manipulator.ItemManipulator
-import java.io.File
 import java.util.GregorianCalendar
 
 /**
@@ -68,7 +68,7 @@ class SongAdapter(
     fragment: Fragment?,
     val queueTitle: Flow<String>?,
     songList: Flow<List<MediaItem>?> = (fragment?.requireContext() ?: fallbackContext!!)
-        .gramophoneApplication.reader.songListFlow,
+        .gramophoneApplication.musicLibrary.songs,
     helper: Sorter.NaturalOrderHelper<MediaItem>? = null,
     isSubFragment: Int? = null,
     allowDiffUtils: Boolean = false,
@@ -248,6 +248,14 @@ class SongAdapter(
 
     override fun onMenu(item: MediaItem, popupMenu: PopupMenu) {
         popupMenu.inflate(R.menu.more_menu)
+        val file = item.getFile()
+        val localId = item.mediaId.toMediaStoreId()
+        popupMenu.menu.findItem(R.id.delete)?.isVisible = file != null && localId != null
+        if (localId == null) {
+            // These actions currently require local IDs, files or a shareable content URI.
+            for (id in listOf(R.id.album, R.id.artist, R.id.rename, R.id.add_to_playlist,
+                R.id.details, R.id.share)) popupMenu.menu.findItem(id)?.isVisible = false
+        }
 
         popupMenu.setOnMenuItemClickListener { it1 ->
             when (it1.itemId) {
@@ -292,10 +300,11 @@ class SongAdapter(
                 }
 
                 R.id.delete -> {
+                    if (file == null || localId == null) return@setOnMenuItemClickListener false
                     CoroutineScope(Dispatchers.Default).launch {
                         val res = ItemManipulator.deleteSongs(
                             mainActivity,
-                            listOf(item.getFile()!! to item.requireMediaStoreId())
+                            listOf(file to localId)
                         )
                         if (res != null) {
                             withContext(Dispatchers.Main) {
@@ -395,9 +404,8 @@ class SongAdapter(
             return item.mediaId
         }
 
-        override fun getFile(item: MediaItem): File {
-            return item.getFile()!!
-        }
+        override fun getFilePath(item: MediaItem): String =
+            item.getFile()?.path ?: TrackKey.fromMediaId(item.mediaId)?.value.orEmpty()
 
         override fun getTitle(item: MediaItem): String {
             return item.mediaMetadata.title.toString()

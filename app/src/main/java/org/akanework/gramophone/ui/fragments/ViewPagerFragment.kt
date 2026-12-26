@@ -49,6 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.clone
+import org.akanework.gramophone.logic.gramophoneApplication
 import org.akanework.gramophone.logic.enableEdgeToEdgePaddingListener
 import org.akanework.gramophone.logic.needsManualSnackBarInset
 import org.akanework.gramophone.logic.updateMargin
@@ -133,7 +134,7 @@ class ViewPagerFragment : BaseFragment(true) {
                         playerLayout.fullPlayer.refreshSongResources()
                         showRefreshDoneSnackBar(
                             playerLayout,
-                            runBlocking { activity.reader.songListFlow.first().size })
+                            runBlocking { activity.gramophoneApplication.musicLibrary.songs.first().size })
                     }
                 }
 
@@ -170,7 +171,7 @@ class ViewPagerFragment : BaseFragment(true) {
                                     playerLayout.fullPlayer.refreshSongResources()
                                     showRefreshDoneSnackBar(
                                         playerLayout,
-                                        runBlocking { activity.reader.songListFlow.first().size })
+                                        runBlocking { activity.gramophoneApplication.musicLibrary.songs.first().size })
                                 }
                             }
                         } else {
@@ -201,7 +202,7 @@ class ViewPagerFragment : BaseFragment(true) {
                 R.id.shuffle -> {
                     ShortcutManagerCompat.reportShortcutUsed(requireContext(), "shuffle_all")
                     val controller = activity.getPlayer()
-                    runBlocking { activity.reader.songListFlow.first() }.takeIf { it.isNotEmpty() }
+                    runBlocking { activity.gramophoneApplication.musicLibrary.songs.first() }.takeIf { it.isNotEmpty() }
                         ?.also {
                             controller?.setMediaItemsWithTitle(
                                 it,

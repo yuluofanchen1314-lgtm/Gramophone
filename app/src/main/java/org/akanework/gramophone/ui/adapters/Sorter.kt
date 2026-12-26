@@ -20,7 +20,6 @@ package org.akanework.gramophone.ui.adapters
 import android.net.Uri
 import org.akanework.gramophone.logic.comparators.SupportComparator
 import org.akanework.gramophone.logic.utils.CalculationUtils
-import java.io.File
 
 class Sorter<T>(
     val sortingHelper: Helper<T>,
@@ -40,7 +39,7 @@ class Sorter<T>(
         abstract fun getCover(item: T): Uri?
 
         open fun getArtist(item: T): String? = throw UnsupportedOperationException()
-        open fun getFile(item: T): File = throw UnsupportedOperationException()
+        open fun getFilePath(item: T): String = throw UnsupportedOperationException()
         open fun getAlbumTitle(item: T): String? = throw UnsupportedOperationException()
         open fun getAlbumArtist(item: T): String? = throw UnsupportedOperationException()
         open fun getAlbumYear(item: T): Long? = throw UnsupportedOperationException()
@@ -329,13 +328,13 @@ class Sorter<T>(
 
             Type.ByFilePathDescending -> {
                 SupportComparator.createAlphanumericComparator(true, {
-                    sortingHelper.getFile(it).path
+                    sortingHelper.getFilePath(it)
                 }, null)
             }
 
             Type.ByFilePathAscending -> {
                 SupportComparator.createAlphanumericComparator(false, {
-                    sortingHelper.getFile(it).path
+                    sortingHelper.getFilePath(it)
                 }, null)
             }
 
@@ -385,7 +384,7 @@ class Sorter<T>(
             }
 
             Type.ByFilePathDescending, Type.ByFilePathAscending -> {
-                sortingHelper.getFile(item).name.firstOrNull()?.toString()
+                sortingHelper.getFilePath(item).substringAfterLast('/').firstOrNull()?.toString()
             }
 
             Type.BySizeDescending, Type.BySizeAscending -> {

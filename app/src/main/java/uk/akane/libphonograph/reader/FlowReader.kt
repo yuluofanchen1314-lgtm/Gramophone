@@ -80,6 +80,7 @@ class FlowReader(
     whiteListSetFlow: SharedFlow<Set<String>>,
     shouldUseEnhancedCoverReadingFlow: SharedFlow<Boolean?>, // null means load if permission is granted
     recentlyAddedFilterSecondFlow: SharedFlow<Long?>, // null means don't generate recently added
+    onDeviceScan: (List<MediaItem>) -> Unit = {},
 ) {
     // IMPORTANT: Do not use distinctUntilChanged() or StateFlow here because equals() on thousands
     // of MediaItems is very, very expensive!
@@ -307,6 +308,8 @@ class FlowReader(
                     }
             }
             .onEach {
+                // Missing permission, unmounted storage and a null cursor are not empty scans.
+                if (it.hasSongSnapshot) onDeviceScan(it.songList)
                 finishRefreshTrigger.emit(Unit)
                 awaitingRefresh = true
             }

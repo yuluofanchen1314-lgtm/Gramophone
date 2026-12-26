@@ -30,10 +30,10 @@ import com.google.android.material.appbar.AppBarLayout
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.closeKeyboard
+import org.akanework.gramophone.logic.gramophoneApplication
 import org.akanework.gramophone.logic.enableEdgeToEdgePaddingListener
 import org.akanework.gramophone.logic.showKeyboard
 import org.akanework.gramophone.logic.ui.MyRecyclerView
@@ -67,20 +67,7 @@ class SearchFragment : BaseFragment(true) {
         qTitle = searchTextFlow.map { requireContext().getString(R.string.search_query, it) }
         val songAdapter =
             SongAdapter(
-                this, qTitle, mainActivity.reader.songListFlow.combine(searchTextFlow.map {
-                    it.trim()
-                }) { list, text ->
-                    list.filter {
-                        // TODO sort results by match quality? (using raw=natural order)
-                        val isMatchingTitle =
-                            it.mediaMetadata.title?.contains(text, true) == true
-                        val isMatchingAlbum =
-                            it.mediaMetadata.albumTitle?.contains(text, true) == true
-                        val isMatchingArtist =
-                            it.mediaMetadata.artist?.contains(text, true) == true
-                        isMatchingTitle || isMatchingAlbum || isMatchingArtist
-                    }
-                },
+                this, qTitle, mainActivity.gramophoneApplication.musicLibrary.search(searchTextFlow),
                 isSubFragment = R.id.search, allowDiffUtils = true,
                 rawOrderExposed = Sorter.Type.ByTitleAscending
             )

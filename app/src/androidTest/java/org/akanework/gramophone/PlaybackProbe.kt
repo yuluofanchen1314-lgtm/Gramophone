@@ -21,9 +21,14 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.akanework.gramophone.logic.GramophonePlaybackService
+import org.akanework.gramophone.logic.gramophoneApplication
+import org.akanework.gramophone.logic.library.CatalogTrack
+import org.akanework.gramophone.logic.library.MusicCatalog
+import org.akanework.gramophone.logic.library.MusicSource
 import org.akanework.gramophone.logic.utils.LastPlayedManager
 import org.akanework.gramophone.logic.utils.SemanticLyrics
 import org.akanework.gramophone.ui.MainActivity
@@ -108,6 +113,25 @@ class PlaybackProbe : Instrumentation() {
     private fun hash(text: String) = MessageDigest.getInstance("SHA-256")
         .digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
+    private fun checkMusicCatalog() = runBlocking {
+        val library = activity.gramophoneApplication.musicLibrary
+        withTimeout(10000) {
+            val expected = listOf(first, second).map { id ->
+                val item = checkNotNull(library.resolve(id))
+                check(item.mediaId == id)
+                CatalogTrack.fromDevice(item)
+            }
+            // Reopen through a different SQLite helper to check committed data, not a memory cache.
+            MusicCatalog(targetContext).use { disk ->
+                while (expected.any { disk.find(it.key) != it }) delay(100)
+                check((disk.revision(MusicSource.Device) ?: 0) > 0)
+            }
+            val title = checkNotNull(expected.first().title)
+            check(library.search(title).any { it.mediaId == first })
+        }
+        report("PASS persisted song metadata, lookup and search")
+    }
+
     private fun checkResourceRows() {
         val pager = ui { activity.findViewById<ViewPager2>(R.id.fragment_viewpager) }
         val previous = ui {
@@ -163,6 +187,7 @@ class PlaybackProbe : Instrumentation() {
                 (sheet.isLaidOut && sheet.visible &&
                     BottomSheetBehavior.from(sheet).state == BottomSheetBehavior.STATE_COLLAPSED)
         }
+        checkMusicCatalog()
         checkResourceRows()
         if (!ui { activity.playerBottomSheet.visibleAndExpanded }) click(R.id.player_layout)
         await("expanded player") { activity.playerBottomSheet.visibleAndExpanded }
