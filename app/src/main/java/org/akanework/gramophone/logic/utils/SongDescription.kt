@@ -23,6 +23,13 @@ internal class DescriptionNames(stem: String, title: String?, artist: String?) {
 
     private val candidates = bases.flatMap { listOf(it + "简介", it, it + "(简介)") }.distinct()
 
+    class Lookup(val notes: Boolean, val covers: Boolean, val keys: List<String>)
+
+    fun lookupKeys(notes: Boolean, covers: Boolean) = Lookup(notes, covers, buildList {
+        if (notes) candidates.forEach { add("txt:$it") }
+        if (covers) bases.forEach { add("image:$it") }
+    })
+
     fun rank(fileName: String): Int? {
         if (!fileName.endsWith(".txt", ignoreCase = true)) return null
         return candidates.indexOf(key(fileName.dropLast(4))).takeIf { it >= 0 }
@@ -44,13 +51,23 @@ internal class DescriptionNames(stem: String, title: String?, artist: String?) {
         return bases.any { heading == it + "简介" || heading == it + "(简介)" }
     }
 
-    private fun key(value: String): String =
-        Normalizer.normalize(value, Normalizer.Form.NFKC)
-            .lowercase(Locale.ROOT).replace(separators, "")
+    companion object {
+        fun resourceKey(name: String, notes: Boolean, covers: Boolean): String? {
+            val suffix = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            val kind = when {
+                notes && suffix == "txt" -> "txt"
+                covers && suffix in formats -> "image"
+                else -> return null
+            }
+            return "$kind:" + key(name.substringBeforeLast('.'))
+        }
 
-    private companion object {
-        val formats = listOf("jpg", "jpeg", "png", "webp")
-        val separators = Regex("""[\s\p{Zs}_\-–—]+""")
+        private fun key(value: String): String =
+            Normalizer.normalize(value, Normalizer.Form.NFKC)
+                .lowercase(Locale.ROOT).replace(separators, "")
+
+        private val formats = listOf("jpg", "jpeg", "png", "webp")
+        private val separators = Regex("""[\s\p{Zs}_\-–—]+""")
     }
 }
 

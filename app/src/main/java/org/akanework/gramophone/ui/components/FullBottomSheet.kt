@@ -674,8 +674,10 @@ class FullBottomSheet
     }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
-        if (key == DescriptionSettings.ENABLED || key == DescriptionSettings.CLEAN ||
-            key == DescriptionSettings.TREES || key == DescriptionSettings.COVERS
+        if (key == DescriptionSettings.TREES) {
+            refreshSongResources()
+        } else if (key == DescriptionSettings.ENABLED || key == DescriptionSettings.CLEAN ||
+            key == DescriptionSettings.COVERS
         ) bindArtwork(instance?.currentMediaItem)
         if (key == "color_accuracy" || key == "content_based_color") {
             if (DynamicColors.isDynamicColorAvailable() &&
@@ -1479,6 +1481,11 @@ class FullBottomSheet
             )
             updateDuration()
         }
+    }
+
+    internal fun refreshSongResources() {
+        descriptionPanel.stop()
+        if (isAttachedToWindow) bindArtwork(instance?.currentMediaItem)
     }
 
     // One lookup and one decode for the full player and the collapsed bar.

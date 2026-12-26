@@ -102,7 +102,14 @@ internal class SongDescriptionPanel(
         }
     }
 
+    internal val indexHits get() = reader.indexHits
+
     fun stop() {
+        cancelRead()
+        reader.invalidate()
+    }
+
+    private fun cancelRead() {
         job?.cancel()
         loadingNotes = false
         pendingCoverTap = false
@@ -110,7 +117,7 @@ internal class SongDescriptionPanel(
     }
 
     fun bind(item: MediaItem?, showCovers: suspend (List<Uri>) -> Unit = {}) {
-        stop()
+        cancelRead()
         val reopen = reading
         val song = item?.getFile()
         rememberPosition()

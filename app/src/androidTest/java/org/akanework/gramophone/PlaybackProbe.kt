@@ -292,11 +292,16 @@ class PlaybackProbe : Instrumentation() {
         Thread.sleep(1100)
         check(ui { service.currentMediaItem?.mediaId == second && !view(R.id.description_toggle).isShown })
         checkCover(false)
+        val panel = ui { activity.playerBottomSheet.fullPlayer.descriptionPanel }
+        val hits = ui { panel.indexHits }
         click(R.id.sheet_previous_song)
         await("previous with description") {
             service.currentMediaItem?.mediaId == first && view(R.id.description_toggle).isShown
         }
         checkCover(true)
+        val reused = ui { panel.indexHits } - hits
+        check(reused > 0) { "Previous track did not reuse its resource index" }
+        report("PASS resource index reused $reused listing(s)")
         report("PASS next, clear stale notes, previous")
         click(R.id.description_toggle)
         await("notes before external skip") { view(R.id.description_expand).isShown }
@@ -315,6 +320,17 @@ class PlaybackProbe : Instrumentation() {
                 !view(R.id.description_panel).isShown
         }
         report("PASS changing tracks during full screen reading")
+        ui {
+            activity.playerBottomSheet.fullPlayer.refreshSongResources()
+            check(panel.indexHits == 0)
+        }
+        await("resource index rebuilt after refresh") {
+            view(R.id.description_toggle).isShown &&
+                hash((view(R.id.description_body) as TextView).text.toString())
+                    .equals(args.getString("body"), ignoreCase = true)
+        }
+        checkCover(true)
+        report("PASS resource refresh and notes reload")
     }
 
     private fun lyrics() {

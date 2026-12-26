@@ -130,6 +130,7 @@ class ViewPagerFragment : BaseFragment(true) {
                     imageLoader.memoryCache?.clear()
                     val playerLayout = activity.playerBottomSheet
                     activity.updateLibrary {
+                        playerLayout.fullPlayer.refreshSongResources()
                         showRefreshDoneSnackBar(
                             playerLayout,
                             runBlocking { activity.reader.songListFlow.first().size })
@@ -166,6 +167,7 @@ class ViewPagerFragment : BaseFragment(true) {
                                     return@scanEverything
                                 }
                                 activity.updateLibrary(false) {
+                                    playerLayout.fullPlayer.refreshSongResources()
                                     showRefreshDoneSnackBar(
                                         playerLayout,
                                         runBlocking { activity.reader.songListFlow.first().size })
@@ -174,6 +176,11 @@ class ViewPagerFragment : BaseFragment(true) {
                         } else {
                             val job = launch(Dispatchers.IO) {
                                 MediaStoreCompat.scanEverything(context)
+                            }
+                            job.invokeOnCompletion { error ->
+                                if (error == null) playerLayout.post {
+                                    playerLayout.fullPlayer.refreshSongResources()
+                                }
                             }
                             while (!job.isCompleted) {
                                 delay(5000)

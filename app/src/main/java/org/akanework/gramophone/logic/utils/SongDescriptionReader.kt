@@ -9,7 +9,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.MediaStore
-import android.util.LruCache
+import org.akanework.gramophone.logic.utils.SongResourceIndex.Entry
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
@@ -30,10 +30,17 @@ internal data class SongFiles(val description: String?, val covers: List<Uri>)
 
 internal class SongDescriptionReader(context: Context) {
     private val resolver = context.applicationContext.contentResolver
-    private val cache = LruCache<String, ByteArray>(6)
+    @Volatile private var index = SongResourceIndex()
+
+    val indexHits get() = index.hits
+
+    fun invalidate() {
+        // An older scan can finish after a refresh, but only in its detached index.
+        index = SongResourceIndex()
+    }
 
     private class Source(
-        val name: String, val uri: Uri, val size: Long, val modified: Long,
+        val name: String, val uri: Uri, val size: Long,
         val open: () -> InputStream?
     )
 
@@ -63,9 +70,11 @@ internal class SongDescriptionReader(context: Context) {
         val sources = mutableListOf<Source>()
         var needNotes = notes
         var needCovers = covers
-        val matches: (String) -> Boolean = { name ->
-            (needNotes && names.rank(name) != null) || (needCovers && names.coverRank(name) != null)
-        }
+        if (!notes && !covers) return SongFiles(null, emptyList())
+        val current = index
+        val modified = readSafely { dir.lastModified() } ?: 0L
+        suspend fun lookup(key: String, scan: ((Entry) -> Unit) -> Boolean) =
+            current.lookup(key, modified, names.lookupKeys(needNotes, needCovers), scan)
         // A provider may expose images but hide text documents, or vice versa.
         fun needsMore(): Boolean {
             if (needNotes && sources.any { names.rank(it.name) != null }) needNotes = false
@@ -76,16 +85,32 @@ internal class SongDescriptionReader(context: Context) {
         if (folderId != null) {
             for (tree in trees) {
                 currentCoroutineContext().ensureActive()
-                readSafely { addTreeFiles(Uri.parse(tree), folderId, matches, sources) }
+                readSafely {
+                    val uri = Uri.parse(tree)
+                    val id = treeFolder(uri, folderId) ?: return@readSafely
+                    val children = DocumentsContract.buildChildDocumentsUriUsingTree(uri, id)
+                    val prefix = id.trimEnd('/') + (if (id.endsWith(':')) "" else "/")
+                    val entries = lookup(children.toString()) { listTree(children, prefix, it) }
+                    for (entry in entries) {
+                        val file = DocumentsContract.buildDocumentUriUsingTree(uri, prefix + entry.name)
+                        sources.add(Source(entry.name, file, entry.size) { resolver.openInputStream(file) })
+                    }
+                }
                 if (!needsMore()) break
             }
         }
         currentCoroutineContext().ensureActive()
         if (needsMore()) readSafely {
-            dir.list { _, name -> matches(name) }?.forEach { name ->
+            val entries = lookup("file:" + dir.absolutePath) { add ->
+                dir.list { _, name ->
+                    add(Entry(name))
+                    false
+                } != null
+            }
+            for ((name) in entries) {
                 val file = File(dir, name)
                 if (file.isFile && file.canRead() && file.canonicalFile.parentFile == dir.canonicalFile) {
-                    sources.add(Source(name, Uri.fromFile(file), file.length(), file.lastModified()) {
+                    sources.add(Source(name, Uri.fromFile(file), file.length()) {
                         file.inputStream()
                     })
                 }
@@ -93,7 +118,17 @@ internal class SongDescriptionReader(context: Context) {
         }
         if (Build.VERSION.SDK_INT >= 29 && folderId != null && needsMore()) {
             currentCoroutineContext().ensureActive()
-            readSafely { addMediaFiles(folderId, matches, sources) }
+            readSafely {
+                val volume = folderId.substringBefore(':').lowercase(Locale.ROOT)
+                val uri = MediaStore.Files.getContentUri(
+                    if (volume == "primary") MediaStore.VOLUME_EXTERNAL_PRIMARY else volume
+                )
+                val entries = lookup("media:$folderId") { listMedia(uri, folderId, it) }
+                for (entry in entries) {
+                    val file = ContentUris.withAppendedId(uri, entry.mediaId)
+                    sources.add(Source(entry.name, file, entry.size) { resolver.openInputStream(file) })
+                }
+            }
         }
         val images = if (!covers) emptyList() else sources
             .filter { it.size <= 16L * 1024 * 1024 && names.coverRank(it.name) != null }
@@ -117,10 +152,9 @@ internal class SongDescriptionReader(context: Context) {
     }
 
     private fun load(file: Source): ByteArray? {
-        val key = file.uri.toString() + "|" + file.modified + "|" + file.size
-        val cacheable = file.modified > 0 && file.size > 0
-        if (cacheable) cache.get(key)?.let { return it }
-        val bytes = file.open()?.use { stream ->
+        // Editing a TXT in place need not change the parent directory timestamp.
+        // Reopen only the selected document, including after a grant is revoked.
+        return file.open()?.use { stream ->
             // Providers may omit the length or underreport it. Bound the actual read too.
             val data = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(8192)
@@ -131,9 +165,7 @@ internal class SongDescriptionReader(context: Context) {
                 data.write(buffer, 0, count)
             }
             data.toByteArray()
-        } ?: return null
-        if (cacheable) cache.put(key, bytes)
-        return bytes
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -152,51 +184,39 @@ internal class SongDescriptionReader(context: Context) {
         }
     }
 
-    private fun addTreeFiles(
-        tree: Uri, folder: String, matches: (String) -> Boolean, results: MutableList<Source>
-    ) {
-        if (tree.authority != DescriptionSettings.PROVIDER) return
+    private fun treeFolder(tree: Uri, folder: String): String? {
+        if (tree.authority != DescriptionSettings.PROVIDER) return null
         val root = DocumentsContract.getTreeDocumentId(tree)
-        if (!treeContainsFolder(root, folder)) return
-        val id = root.substringBefore(':') + ":" + folder.substringAfter(':')
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
-        val projection = arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID,
-            Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED)
-        resolver.query(children, projection, null, null, null)?.use { cursor ->
+        if (!treeContainsFolder(root, folder)) return null
+        return root.substringBefore(':') + ":" + folder.substringAfter(':')
+    }
+
+    private fun listTree(children: Uri, prefix: String, add: (Entry) -> Unit): Boolean {
+        val columns = arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID, Document.COLUMN_SIZE)
+        resolver.query(children, columns, null, null, null)?.use { cursor ->
             while (cursor.moveToNext()) {
                 val name = cursor.getString(0) ?: continue
-                if (!matches(name)) continue
-                val document = cursor.getString(1) ?: continue
-                if (document != id.trimEnd('/') + (if (id.endsWith(':')) "" else "/") + name) continue
-                val uri = DocumentsContract.buildDocumentUriUsingTree(tree, document)
-                results.add(Source(name, uri, cursor.getLong(2), cursor.getLong(3)) {
-                    resolver.openInputStream(uri)
-                })
+                if ('/' in name || cursor.getString(1) != prefix + name) continue
+                add(Entry(name, cursor.getLong(2)))
             }
+            return cursor.extras?.getBoolean(DocumentsContract.EXTRA_LOADING) != true
         }
+        return false
     }
 
     @androidx.annotation.RequiresApi(29)
-    private fun addMediaFiles(
-        folder: String, matches: (String) -> Boolean, results: MutableList<Source>
-    ) {
-        val volume = folder.substringBefore(':').lowercase(Locale.ROOT)
-        val uri = MediaStore.Files.getContentUri(
-            if (volume == "primary") MediaStore.VOLUME_EXTERNAL_PRIMARY else volume
-        )
+    private fun listMedia(uri: Uri, folder: String, add: (Entry) -> Unit): Boolean {
         val path = folder.substringAfter(':').let { if (it.isEmpty()) "" else "$it/" }
         val columns = arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns._ID,
-            MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED)
+            MediaStore.MediaColumns.SIZE)
         resolver.query(uri, columns, "relative_path = ? AND (_display_name LIKE ? OR media_type = ?)",
             arrayOf(path, "%.txt", MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString()), null)?.use { cursor ->
             while (cursor.moveToNext()) {
                 val name = cursor.getString(0) ?: continue
-                if (!matches(name)) continue
-                val file = ContentUris.withAppendedId(uri, cursor.getLong(1))
-                results.add(Source(name, file, cursor.getLong(2), cursor.getLong(3)) {
-                    resolver.openInputStream(file)
-                })
+                add(Entry(name, cursor.getLong(2), cursor.getLong(1)))
             }
+            return true
         }
+        return false
     }
 }
