@@ -5,6 +5,8 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
+import android.widget.ImageView
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -137,6 +139,8 @@ class PlaybackProbe : Instrumentation() {
         if (!ui { activity.playerBottomSheet.visibleAndExpanded }) click(R.id.player_layout)
         await("expanded player") { activity.playerBottomSheet.visibleAndExpanded }
         report("PASS launch and expand")
+        checkCover(true)
+        if (args.containsKey("coverRgb")) capture("cover")
     }
 
     // Dispatch through the real window so hit testing, child clicks and scroll interception run.
@@ -208,6 +212,20 @@ class PlaybackProbe : Instrumentation() {
         report("PASS description " + body.length + " characters and return to cover")
     }
 
+    private fun checkCover(firstTrack: Boolean) {
+        val expected = args.getString("coverRgb")?.toInt(16) ?: return
+        await("cover on both player views, first track = $firstTrack") {
+            listOf(R.id.full_sheet_cover, R.id.preview_album_cover).all { id ->
+                val drawable = (view(id) as ImageView).drawable
+                val bitmap = (drawable as? BitmapDrawable)?.bitmap
+                val matches = bitmap != null && bitmap.config != Bitmap.Config.HARDWARE &&
+                    (bitmap.getPixel(bitmap.width / 2, bitmap.height / 2) and 0xffffff) == expected
+                drawable != null && matches == firstTrack
+            }
+        }
+        report("PASS both covers, first track = $firstTrack")
+    }
+
     private fun switchTracks() {
         ui {
             checkNotNull(activity.getPlayer()).addMediaItem(MediaItem.Builder().setMediaId(second).build())
@@ -224,10 +242,12 @@ class PlaybackProbe : Instrumentation() {
         }
         Thread.sleep(1100)
         check(ui { service.currentMediaItem?.mediaId == second && !view(R.id.description_toggle).isShown })
+        checkCover(false)
         click(R.id.sheet_previous_song)
         await("previous with description") {
             service.currentMediaItem?.mediaId == first && view(R.id.description_toggle).isShown
         }
+        checkCover(true)
         report("PASS next, clear stale notes, previous")
     }
 

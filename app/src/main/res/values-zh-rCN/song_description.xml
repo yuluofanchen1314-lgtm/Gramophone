@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="song_files">歌曲简介与封面</string>
+    <string name="song_local_covers">优先使用本地单曲封面</string>
+    <string name="song_local_covers_summary">在播放页和底部播放栏显示同目录下与音频文件或歌名同名的 JPG、PNG 或 WebP 图片。</string>
     <string name="song_description">歌曲简介</string>
     <string name="description_cover">返回封面</string>
     <string name="description_enabled">显示歌曲简介</string>
@@ -7,8 +10,8 @@
     <string name="description_cover_actions">专辑封面，点按阅读简介，长按查看详情</string>
     <string name="description_clean">整理简介文字</string>
     <string name="description_clean_summary">隐藏重复标题和已知酷我推广语，合并多余空行。保留原始文件。</string>
-    <string name="description_folders">简介文件夹授权</string>
-    <string name="description_folder_help">选择本机或 SD 卡上的音乐文件夹，允许读取其中及子目录里的简介。</string>
+    <string name="description_folders">简介与封面文件夹授权</string>
+    <string name="description_folder_help">选择本机或 SD 卡上的音乐文件夹，允许读取其中及子目录里的简介和封面。</string>
     <string name="description_folder_count">已授权 %1$d 个文件夹，点按可添加或移除。</string>
     <string name="description_remove">移除读取授权？文件将保留在设备上。</string>
     <string name="description_add_folder">添加文件夹</string>

@@ -107,6 +107,12 @@ function Write-ProbeLog([string]$Line) {
     Write-Host $Line
 }
 $flags = foreach ($key in 'first','second','body','line1','line2') { '-e'; $key; [string]$config.$key }
+if ($null -ne $config.coverRgb) {
+    if ($config.coverRgb -isnot [string] -or $config.coverRgb -notmatch '^[a-fA-F0-9]{6}\z') {
+        throw 'Expected a six-digit RGB value for coverRgb'
+    }
+    $flags += @('-e', 'coverRgb', $config.coverRgb)
+}
 try {
     $started = $false
     & $adb -s $Serial shell am instrument -w @flags $runner | ForEach-Object {
@@ -119,7 +125,7 @@ try {
     if ($LASTEXITCODE -or !$started) { throw 'Instrumentation did not start' }
     $lines = Get-Content -LiteralPath $log
     foreach ($line in $lines) {
-        if ($line -match '^FRAME (description|end|before|after|failure)$') {
+        if ($line -match '^FRAME (cover|description|end|before|after|failure)$') {
             $name = $Matches[1]
             $destination = Join-Path $folder "$name.png"
             & $adb -s $Serial exec-out run-as $package cat "cache/gp-probe-$name.png" > $destination
@@ -148,7 +154,7 @@ try {
     } | Sort-Object Name -Descending | Select-Object -Skip 5 | ForEach-Object {
         $old = $_.FullName
         Get-ChildItem -LiteralPath $old -File | Where-Object {
-            $_.Name -match '^(result\.log|(description|end|before|after|failure)\.png)$' -and !$_.LinkType
+            $_.Name -match '^(result\.log|(cover|description|end|before|after|failure)\.png)$' -and !$_.LinkType
         } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
         if (!(Get-ChildItem -Force -LiteralPath $old)) { [IO.Directory]::Delete($old, $false) }
     }

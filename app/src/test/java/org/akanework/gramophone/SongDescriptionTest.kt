@@ -23,6 +23,14 @@ class SongDescriptionTest {
             .forEach { assertNull(names.rank(it)) }
     }
 
+    @Test fun coverNamesFavorSongSpecificMatches() {
+        val files = listOf("01-歌手-曲名.WeBp", "歌手 _ 曲名.PNG", "曲名.JPG", "曲名.jpeg", "曲名.png")
+        assertEquals(files, files.reversed().sortedBy { names.coverRank(it)!! })
+        assertNotNull(DescriptionNames("歌手 - 曲名", null, null).coverRank("曲名.jpg"))
+        listOf("曲名现场.jpg", "曲名简介.png", "曲名.gif", "曲名.jpg.exe", "cover.jpg", "曲名.txt")
+            .forEach { assertNull(names.coverRank(it)) }
+    }
+
     @Test fun mixedEncodingBannersAreOptional() {
         val head = "好音质，用酷我！"
         val tail = "专业打包下载，就在酷我音乐！"

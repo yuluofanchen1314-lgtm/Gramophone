@@ -28,6 +28,17 @@ internal class DescriptionNames(stem: String, title: String?, artist: String?) {
         return candidates.indexOf(key(fileName.dropLast(4))).takeIf { it >= 0 }
     }
 
+    // Prefer the audio basename, then artist + title, then title. Never pick
+    // an unrelated image just because it is the only one in the folder.
+    fun coverRank(fileName: String): Int? {
+        val extension = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val format = formats.indexOf(extension)
+        if (format < 0) return null
+        val base = key(fileName.substringBeforeLast('.'))
+        val index = bases.indexOf(base)
+        return if (index < 0) null else index * formats.size + format
+    }
+
     fun isHeading(line: String): Boolean {
         val heading = key(line)
         return bases.any { heading == it + "简介" || heading == it + "(简介)" }
@@ -38,6 +49,7 @@ internal class DescriptionNames(stem: String, title: String?, artist: String?) {
             .lowercase(Locale.ROOT).replace(separators, "")
 
     private companion object {
+        val formats = listOf("jpg", "jpeg", "png", "webp")
         val separators = Regex("""[\s\p{Zs}_\-–—]+""")
     }
 }

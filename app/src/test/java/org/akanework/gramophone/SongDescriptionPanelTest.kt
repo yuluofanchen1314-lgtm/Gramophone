@@ -3,6 +3,10 @@ package org.akanework.gramophone
 
 import android.app.Application
 import android.content.Context
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.MatrixCursor
+import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.view.ContextThemeWrapper
@@ -29,6 +33,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.fakes.RoboCursor
+import org.robolectric.shadows.ShadowContentResolver
 import uk.akane.libphonograph.items.EXTRA_FILE
 import java.io.File
 
@@ -44,16 +49,76 @@ class SongDescriptionPanelTest {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, "primary:Music/Album")
         val id = "primary:Music/Album/曲名简介.txt"
         val cursor = RoboCursor().apply {
-            setResults(arrayOf(arrayOf<Any>("曲名简介.txt", id, 0L, 0L)))
+            setResults(arrayOf(
+                arrayOf<Any>("曲名简介.txt", id, 0L, 0L),
+                arrayOf<Any>("曲名.jpg", "primary:Music/Album/曲名.jpg", 1200L, 1L),
+                arrayOf<Any>("歌手-曲名.png", "primary:Music/Other/歌手-曲名.png", 123L, 1L)
+            ))
         }
         resolver.setCursor(children, cursor)
         resolver.registerInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id),
             "来自已授权目录".byteInputStream())
         val reader = SongDescriptionReader(context)
         val song = File("/sdcard/Music/Album/歌手-曲名.mp3")
-        assertEquals("来自已授权目录", reader.read(song, "曲名", "歌手", true, setOf(tree.toString())))
+        val files = reader.read(song, "曲名", "歌手", true, setOf(tree.toString()), true, true)
+        assertEquals("来自已授权目录", files.description)
+        assertEquals(listOf(DocumentsContract.buildDocumentUriUsingTree(tree,
+            "primary:Music/Album/曲名.jpg")), files.covers)
         assertTrue(cursor.isClosed)
-        assertNull(reader.read(song, "曲名", "歌手", true, emptySet()))
+        val denied = reader.read(song, "曲名", "歌手", true, emptySet(), true, true)
+        assertNull(denied.description)
+        assertTrue(denied.covers.isEmpty())
+    }
+
+    @Test
+    fun imageOnlyListingStillFindsNotesFromMediaStore() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val resolver = shadowOf(context.contentResolver)
+        val tree = DocumentsContract.buildTreeDocumentUri(DescriptionSettings.PROVIDER, "primary:Music")
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, "primary:Music/Album")
+        resolver.setCursor(children, RoboCursor().apply {
+            setResults(arrayOf(arrayOf<Any>("曲名.png", "primary:Music/Album/曲名.png", 12L, 1L)))
+        })
+        val media = android.provider.MediaStore.Files.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val mediaCursor = MatrixCursor(arrayOf("_display_name", "_id", "_size", "date_modified"))
+        mediaCursor.addRow(arrayOf<Any>("曲名简介.txt", 42L, 0L, 0L))
+        ShadowContentResolver.registerProviderInternal("media", object : ContentProvider() {
+            override fun onCreate() = true
+            override fun getType(uri: Uri) = null
+            override fun insert(uri: Uri, values: ContentValues?) = error("Unexpected insert")
+            override fun update(uri: Uri, values: ContentValues?, where: String?,
+                args: Array<out String>?) = error("Unexpected update")
+            override fun delete(uri: Uri, where: String?, args: Array<out String>?) = error("Unexpected delete")
+            override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+                args: Array<out String>?, sortOrder: String?): MatrixCursor {
+                assertEquals(media, uri)
+                assertEquals("Music/Album/", args?.first())
+                return mediaCursor
+            }
+        })
+        resolver.registerInputStream(android.content.ContentUris.withAppendedId(media, 42L),
+            "歌曲介绍".byteInputStream())
+        val files = SongDescriptionReader(context).read(File("/sdcard/Music/Album/曲名.mp3"),
+            "曲名", null, true, setOf(tree.toString()), true, true)
+        assertEquals(1, files.covers.size)
+        assertTrue("Missing media query on API ${android.os.Build.VERSION.SDK_INT} at $media", mediaCursor.isClosed)
+        assertEquals("歌曲介绍", files.description)
+    }
+
+    @Test fun coversAndNotesCanBeEnabledIndependently() = runBlocking {
+        val reader = SongDescriptionReader(RuntimeEnvironment.getApplication())
+        val song = File(folder.root, "歌手-曲名.mp3")
+        folder.newFile("曲名简介.txt").writeText("介绍")
+        val titleImage = folder.newFile("曲名.png")
+        val stemImage = folder.newFile("歌手-曲名.WeBp")
+        folder.newFile("其他.jpg")
+        java.io.RandomAccessFile(folder.newFile("曲名.jpg"), "rw").use { it.setLength(17L * 1024 * 1024) }
+        val covers = reader.read(song, "曲名", "歌手", true, emptySet(), false, true)
+        assertNull(covers.description)
+        assertEquals(listOf(stemImage, titleImage).map { android.net.Uri.fromFile(it) }, covers.covers)
+        val notes = reader.read(song, "曲名", "歌手", true, emptySet(), true, false)
+        assertEquals("介绍", notes.description)
+        assertTrue(notes.covers.isEmpty())
     }
 
     @Test @Config(qualifiers = "w390dp-h830dp-port")

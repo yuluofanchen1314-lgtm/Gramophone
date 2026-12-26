@@ -89,7 +89,7 @@
 
     <PreferenceCategory
         android:layout="@layout/preference_category_md"
-        android:title="@string/song_description">
+        android:title="@string/song_files">
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
@@ -108,6 +108,15 @@
             android:layout="@layout/preference_switch"
             android:summary="@string/description_clean_summary"
             android:title="@string/description_clean"
+            android:widgetLayout="@layout/preference_switch_widget" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:icon="@drawable/ic_album"
+            android:key="song_local_covers"
+            android:layout="@layout/preference_switch"
+            android:summary="@string/song_local_covers_summary"
+            android:title="@string/song_local_covers"
             android:widgetLayout="@layout/preference_switch_widget" />
 
         <Preference

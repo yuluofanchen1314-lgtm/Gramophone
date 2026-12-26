@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
+import android.net.Uri
 import android.os.Build
 import android.view.MotionEvent
 import android.view.View
@@ -44,6 +45,7 @@ internal class SongDescriptionPanel(
     private val coverAccessibility = cover.importantForAccessibility
     private var job: Job? = null
     private var suggestFolder = false
+    private var loadingNotes = false
     private var pendingCoverTap = false
     var reading = false
         private set
@@ -53,7 +55,7 @@ internal class SongDescriptionPanel(
         cover.setOnClickListener {
             when {
                 toggle.isVisible -> show(true, animate = true)
-                job?.isActive == true -> pendingCoverTap = true
+                loadingNotes -> pendingCoverTap = true
                 else -> openDetails()
             }
         }
@@ -78,11 +80,12 @@ internal class SongDescriptionPanel(
 
     fun stop() {
         job?.cancel()
+        loadingNotes = false
         pendingCoverTap = false
         suggestFolder = false
     }
 
-    fun bind(item: MediaItem?) {
+    fun bind(item: MediaItem?, showCovers: suspend (List<Uri>) -> Unit = {}) {
         stop()
         val reopen = reading
         show(false, animate = false)
@@ -90,21 +93,30 @@ internal class SongDescriptionPanel(
         cover.contentDescription = context.getString(R.string.details)
         body.text = ""
         panel.scrollTo(0, 0)
-        val song = item?.getFile() ?: return
-        if (!prefs.getBoolean(DescriptionSettings.ENABLED, true)) return
+        val song = item?.getFile()
+        val notes = prefs.getBoolean(DescriptionSettings.ENABLED, true)
+        val covers = prefs.getBoolean(DescriptionSettings.COVERS, true)
+        if (song == null || (!notes && !covers)) {
+            job = scope.launch { showCovers(emptyList()) }
+            return
+        }
         val clean = prefs.getBoolean(DescriptionSettings.CLEAN, true)
         val trees = prefs.getStringSet(DescriptionSettings.TREES, emptySet()).orEmpty()
-        reading = reopen
+        loadingNotes = notes
+        reading = notes && reopen
         job = scope.launch {
             val metadata = item.mediaMetadata
-            val text = withContext(Dispatchers.IO) {
-                reader.read(song, metadata.title?.toString(), metadata.artist?.toString(), clean, trees)
+            val files = withContext(Dispatchers.IO) {
+                reader.read(song, metadata.title?.toString(), metadata.artist?.toString(),
+                    clean, trees, notes, covers)
             }
+            loadingNotes = false
+            val text = files.description
             val tapped = pendingCoverTap && root.isShown && expanded()
             pendingCoverTap = false
             if (text == null) {
                 reading = false
-                suggestFolder = trees.isEmpty()
+                suggestFolder = notes && trees.isEmpty()
                 if (tapped) openDetails() else maybeHint()
             } else {
                 body.text = text
@@ -112,6 +124,7 @@ internal class SongDescriptionPanel(
                 cover.contentDescription = context.getString(R.string.description_cover_actions)
                 show(reading || tapped, animate = tapped)
             }
+            showCovers(files.covers)
         }
     }
 

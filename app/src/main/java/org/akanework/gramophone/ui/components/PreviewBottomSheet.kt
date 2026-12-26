@@ -19,7 +19,6 @@ package org.akanework.gramophone.ui.components
 
 import android.content.Context
 import android.util.AttributeSet
-import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -28,14 +27,6 @@ import androidx.core.view.ViewCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
-import coil3.asDrawable
-import coil3.dispose
-import coil3.imageLoader
-import coil3.request.Disposable
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.request.error
-import coil3.size.Scale
 import com.google.android.material.button.MaterialButton
 import org.akanework.gramophone.R
 import org.akanework.gramophone.logic.playOrPause
@@ -53,7 +44,6 @@ class PreviewBottomSheet(
         get() = context as MainActivity
     private val instance: MediaController?
         get() = activity.getPlayer()
-    private val bottomSheetPreviewCover: ImageView
     private val bottomSheetPreviewTitle: TextView
     private val bottomSheetPreviewSubtitle: TextView
     private val bottomSheetPreviewControllerButton: MaterialButton
@@ -68,7 +58,6 @@ class PreviewBottomSheet(
         inflate(context, R.layout.preview_player, this)
         bottomSheetPreviewTitle = findViewById(R.id.preview_song_name)
         bottomSheetPreviewSubtitle = findViewById(R.id.preview_artist_name)
-        bottomSheetPreviewCover = findViewById(R.id.preview_album_cover)
         bottomSheetPreviewControllerButton = findViewById(R.id.preview_control)
         bottomSheetPreviewNextButton = findViewById(R.id.preview_next)
 
@@ -116,17 +105,9 @@ class PreviewBottomSheet(
         reason: @Player.MediaItemTransitionReason Int
     ) {
         if ((instance?.mediaItemCount ?: 0) > 0) {
-            bottomSheetPreviewCover.dispose()
-            bottomSheetPreviewCover.loadNoPlaceholder(mediaItem?.mediaMetadata?.artworkUri) {
-                // do not react to onStart() which sets placeholder
-                scale(Scale.FILL)
-                error(R.drawable.ic_default_cover)
-            }
             bottomSheetPreviewTitle.text = mediaItem?.mediaMetadata?.title
             bottomSheetPreviewSubtitle.text =
                 mediaItem?.mediaMetadata?.artist ?: context.getString(R.string.unknown_artist)
-        } else {
-            bottomSheetPreviewCover.dispose()
         }
     }
 }

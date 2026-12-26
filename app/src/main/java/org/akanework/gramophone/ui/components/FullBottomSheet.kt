@@ -44,6 +44,7 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.SeekBar
@@ -82,9 +83,11 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
+import coil3.BitmapImage
 import coil3.asDrawable
 import coil3.dispose
 import coil3.imageLoader
+import coil3.request.CachePolicy
 import coil3.request.Disposable
 import coil3.request.ImageRequest
 import coil3.request.allowConversionToBitmap
@@ -106,7 +109,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.akanework.gramophone.R
@@ -251,6 +256,7 @@ class FullBottomSheet
             }
         }
     private val bottomSheetFullCover: TransformableImageView
+    private var localCover: BitmapImage? = null
     private val bottomSheetFullTitle: TextView
     private val bottomSheetFullSubtitle: TextView
     private val bottomSheetFullControllerButton: MaterialButton
@@ -668,8 +674,8 @@ class FullBottomSheet
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if (key == DescriptionSettings.ENABLED || key == DescriptionSettings.CLEAN ||
-            key == DescriptionSettings.TREES
-        ) descriptionPanel.bind(instance?.currentMediaItem)
+            key == DescriptionSettings.TREES || key == DescriptionSettings.COVERS
+        ) bindArtwork(instance?.currentMediaItem)
         if (key == "color_accuracy" || key == "content_based_color") {
             if (DynamicColors.isDynamicColorAvailable() &&
                 prefs.getBooleanStrict("content_based_color", true)
@@ -915,17 +921,21 @@ class FullBottomSheet
         currentDisposable = null
         val job = CoroutineScope(Dispatchers.Default)
         currentJob = job
-        val mediaItem = instance?.currentMediaItem
-        job.launch {
-            if (viewModel.lastBitmapUri?.equals(mediaItem?.mediaMetadata?.artworkUri) == true) {
-                wrappedContext = makeWrappedContext(context,
-                    viewModel.lastDynamicColorsOptions!!)
+        val bitmap = localCover?.bitmap
+        val artworkUri = if (bitmap == null) instance?.currentMediaItem?.mediaMetadata?.artworkUri else null
+        job.launch(Dispatchers.Main.immediate) {
+            if (artworkUri != null && viewModel.lastBitmapUri == artworkUri) {
+                // Material writes a resource table even when the palette is cached.
+                val cached = viewModel.lastDynamicColorsOptions!!
+                wrappedContext = withContext(Dispatchers.Default) {
+                    makeWrappedContext(context, cached)
+                }
                 applyColorScheme(false)
                 return@launch
             }
             currentDisposable = context.imageLoader.enqueue(
                 ImageRequest.Builder(context).apply {
-                    data(mediaItem?.mediaMetadata?.artworkUri)
+                    data(bitmap ?: artworkUri)
                     val colorAccuracy = prefs.getBoolean("color_accuracy", false)
                     if (colorAccuracy) {
                         size(256, 256)
@@ -941,14 +951,20 @@ class FullBottomSheet
                                 removeColorScheme()
                                 return@launch
                             }
+                            // Coil can return the original bitmap unchanged for in-memory data.
+                            val limit = if (colorAccuracy) 256 else 16
+                            val sample = if (maxOf(bitmap.width, bitmap.height) <= limit) bitmap
+                                else android.graphics.Bitmap.createScaledBitmap(bitmap, limit, limit, true)
                             val options = DynamicColorsOptions.Builder()
-                                    .setContentBasedSource(bitmap)
+                                    .setContentBasedSource(sample)
                                     .build() // <-- this is computationally expensive!
-                            viewModel.lastBitmapUri = mediaItem?.mediaMetadata?.artworkUri
-                            viewModel.lastDynamicColorsOptions = options
-
-                            wrappedContext = makeWrappedContext(context, options)
-                            applyColorScheme()
+                            val themed = makeWrappedContext(context, options)
+                            withContext(Dispatchers.Main.immediate) {
+                                viewModel.lastBitmapUri = artworkUri
+                                viewModel.lastDynamicColorsOptions = options
+                                wrappedContext = themed
+                                applyColorScheme()
+                            }
                         }
                     }, onError = {
                         removeColorScheme()
@@ -1442,18 +1458,8 @@ class FullBottomSheet
         mediaItem: MediaItem?,
         reason: Int
     ) {
-        descriptionPanel.bind(mediaItem)
+        bindArtwork(mediaItem)
         if (instance?.mediaItemCount != 0) {
-            bottomSheetFullCover.dispose()
-            bottomSheetFullCover.loadNoPlaceholder(mediaItem?.mediaMetadata?.artworkUri) {
-                scale(Scale.FILL)
-                error(R.drawable.ic_default_cover)
-            }
-            if (DynamicColors.isDynamicColorAvailable() &&
-                prefs.getBooleanStrict("content_based_color", true)
-            ) {
-                addColorScheme()
-            }
             bottomSheetFullTitle.setTextAnimation(
                 mediaItem?.mediaMetadata?.title ?: "",
                 skipAnimation = firstTime
@@ -1463,8 +1469,49 @@ class FullBottomSheet
                 skipAnimation = firstTime
             )
             updateDuration()
-        } else {
-            bottomSheetFullCover.dispose()
+        }
+    }
+
+    // One lookup and one decode for the full player and the collapsed bar.
+    // The panel cancels the entire binding when the song or folder grant changes.
+    private fun bindArtwork(item: MediaItem?) {
+        val preview = activity.playerBottomSheet.findViewById<ImageView>(R.id.preview_album_cover)!!
+        val views = listOf(bottomSheetFullCover, preview)
+        currentJob?.cancel()
+        currentDisposable?.dispose()
+        localCover = null
+        for (view in views) {
+            view.dispose()
+            view.setImageResource(R.drawable.ic_default_cover)
+        }
+        descriptionPanel.bind(item) { candidates ->
+            if (item == null) return@bind
+            val side = resources.displayMetrics.run { minOf(widthPixels, heightPixels, 1600) }
+            for (uri in candidates) {
+                val request = ImageRequest.Builder(context)
+                    .data(uri)
+                    .size(side, side)
+                    .scale(Scale.FIT)
+                    .allowHardware(false)
+                    // A user can replace the image without changing its URI.
+                    .memoryCachePolicy(CachePolicy.DISABLED)
+                    .build()
+                val result = context.imageLoader.execute(request)
+                currentCoroutineContext().ensureActive()
+                localCover = result.image as? BitmapImage ?: continue
+                break
+            }
+            for (view in views) {
+                val cover = localCover
+                if (cover != null) view.setImageBitmap(cover.bitmap)
+                else view.loadNoPlaceholder(item.mediaMetadata.artworkUri) {
+                    scale(Scale.FILL)
+                    error(R.drawable.ic_default_cover)
+                }
+            }
+            if (DynamicColors.isDynamicColorAvailable() &&
+                prefs.getBooleanStrict("content_based_color", true)
+            ) addColorScheme()
         }
     }
 

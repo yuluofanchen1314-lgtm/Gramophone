@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="song_files">Song notes and covers</string>
+    <string name="song_local_covers">Prefer local song covers</string>
+    <string name="song_local_covers_summary">Show a JPG, PNG or WebP matching the audio filename or song title in the player and mini player.</string>
     <string name="song_description">Song notes</string>
     <string name="description_cover">Show album cover</string>
     <string name="description_enabled">Show song notes</string>
@@ -7,8 +10,8 @@
     <string name="description_cover_actions">Album cover. Tap for song notes, long press for details.</string>
     <string name="description_clean">Clean up text</string>
     <string name="description_clean_summary">Hide duplicate headings and known Kuwo banners without editing the file.</string>
-    <string name="description_folders">Music folders for notes</string>
-    <string name="description_folder_help">Choose a local music folder to read TXT files in it and its subfolders.</string>
+    <string name="description_folders">Music folders for notes and covers</string>
+    <string name="description_folder_help">Choose a local music folder to read notes and cover images in it and its subfolders.</string>
     <string name="description_folder_count">Folders with read access: %1$d. Tap to add or remove a folder.</string>
     <string name="description_remove">Remove read access? Files will stay on the device.</string>
     <string name="description_add_folder">Add folder</string>
