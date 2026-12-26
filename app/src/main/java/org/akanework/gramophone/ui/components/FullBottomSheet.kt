@@ -36,6 +36,7 @@ import android.util.AttributeSet
 import android.view.AbsSavedState
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewPropertyAnimator
@@ -644,7 +645,7 @@ class FullBottomSheet
         return Bundle().apply {
             putParcelable("Super", super.onSaveInstanceState())
             putBoolean("Lyrics", bottomSheetFullLyricView.isVisible)
-            putBoolean("Description", descriptionPanel.reading)
+            descriptionPanel.save(this)
         }
     }
 
@@ -652,7 +653,7 @@ class FullBottomSheet
         state as Bundle?
         if (state != null) {
             bottomSheetFullLyricView.isVisible = state.getBoolean("Lyrics")
-            descriptionPanel.restore(state.getBoolean("Description"))
+            descriptionPanel.restore(state)
             super.onRestoreInstanceState(BundleCompat.getParcelable(state, "Super", AbsSavedState::class.java))
         } else {
             super.onRestoreInstanceState(null)
@@ -881,6 +882,14 @@ class FullBottomSheet
         descriptionPanel.stop()
         pqs?.dismiss()
         runnableRunning = false
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (descriptionPanel.fullscreen && event.actionMasked == MotionEvent.ACTION_DOWN) {
+            // Scrolling at either end of the article must not collapse the player.
+            parent.requestDisallowInterceptTouchEvent(true)
+        }
+        return super.dispatchTouchEvent(event)
     }
 
     override fun dispatchApplyWindowInsets(platformInsets: WindowInsets): WindowInsets {

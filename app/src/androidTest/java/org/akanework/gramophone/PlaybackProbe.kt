@@ -144,9 +144,9 @@ class PlaybackProbe : Instrumentation() {
     }
 
     // Dispatch through the real window so hit testing, child clicks and scroll interception run.
-    private fun coverGesture(drag: Boolean = false) {
+    private fun coverGesture(drag: Boolean = false, target: Int = R.id.album_cover_frame) {
         val bounds = ui {
-            val frame = view(R.id.album_cover_frame)
+            val frame = view(target)
             val origin = IntArray(2)
             frame.getLocationInWindow(origin)
             floatArrayOf(origin[0] + frame.width / 2f, origin[1] + frame.height / 2f, frame.height / 4f)
@@ -183,21 +183,22 @@ class PlaybackProbe : Instrumentation() {
             "Description differs from expected text"
         }
         capture("description")
-        if (ui { view(R.id.description_panel).canScrollVertically(1) }) {
+        if (ui { view(R.id.description_scroll).canScrollVertically(1) }) {
             coverGesture(drag = true)
-            await("swipe scrolls notes") { view(R.id.description_panel).scrollY > 0 }
+            await("swipe scrolls notes") { view(R.id.description_scroll).scrollY > 0 }
             Thread.sleep(500)
             check(ui { view(R.id.description_panel).isShown && activity.playerBottomSheet.visibleAndExpanded })
             report("PASS swipe scrolls without closing")
-            ui { view(R.id.description_panel).scrollTo(0, view(R.id.description_body).height) }
+            ui { view(R.id.description_scroll).scrollTo(0, view(R.id.description_body).height) }
             await("end of text") {
-                val panel = view(R.id.description_panel)
+                val panel = view(R.id.description_scroll)
                 panel.scrollY > 0 && !panel.canScrollVertically(1)
             }
             Thread.sleep(300)
             capture("end")
             report("PASS scroll to end")
         } else report("SKIP scroll: all text fits")
+        fullscreen(body)
         coverGesture()
         await("tap notes to return") {
             !view(R.id.description_panel).isShown && view(R.id.full_sheet_cover).isShown
@@ -210,6 +211,54 @@ class PlaybackProbe : Instrumentation() {
         click(R.id.description_toggle)
         await("back to cover") { !view(R.id.description_panel).isShown && view(R.id.full_sheet_cover).isShown }
         report("PASS description " + body.length + " characters and return to cover")
+    }
+
+    private fun fullscreen(expected: String) {
+        val offset = ui { view(R.id.description_scroll).scrollY }
+        click(R.id.description_expand)
+        await("full screen notes") {
+            val player = view(R.id.full_player)
+            val panel = view(R.id.description_panel)
+            view(R.id.description_back).isShown && !view(R.id.description_expand).isShown &&
+                panel.parent === player && panel.height == player.height - player.paddingTop - player.paddingBottom &&
+                panel.width == player.width - player.paddingLeft - player.paddingRight
+        }
+        check(ui {
+            val metadata = service.currentMediaItem!!.mediaMetadata
+            (view(R.id.description_heading) as TextView).text.toString() == metadata.title.toString() &&
+                (view(R.id.description_artist) as TextView).text.toString() == metadata.artist?.toString().orEmpty() &&
+                (view(R.id.description_body) as TextView).text.toString() == expected
+        })
+        capture("reading")
+        coverGesture(target = R.id.description_scroll)
+        // Exercise scrolling even on a tall screen with a short fixture. Only change
+        // the rendered text for this gesture, never the file or the reader cache.
+        val needsLongText = ui { !view(R.id.description_scroll).canScrollVertically(1) }
+        try {
+            if (needsLongText) ui {
+                (view(R.id.description_body) as TextView).text =
+                    (1..120).joinToString("\n") { "Scroll test $it" }
+            }
+            await("scrollable article") { view(R.id.description_scroll).canScrollVertically(1) }
+            coverGesture(drag = true, target = R.id.description_scroll)
+            await("full screen scrolling") { view(R.id.description_scroll).scrollY > 0 }
+            report("PASS full screen scroll")
+        } finally {
+            if (needsLongText) ui { (view(R.id.description_body) as TextView).text = expected }
+        }
+        check(ui { view(R.id.description_back).isShown && activity.playerBottomSheet.visibleAndExpanded })
+        click(R.id.description_back)
+        await("back to the same place in the card") {
+            view(R.id.description_expand).isShown && view(R.id.description_scroll).scrollY == offset &&
+                view(R.id.description_panel).parent === view(R.id.album_cover_frame)
+        }
+        click(R.id.description_expand)
+        await("reopen full screen") { view(R.id.description_back).isShown }
+        ui { activity.onBackPressedDispatcher.onBackPressed() }
+        await("system back returns to notes") {
+            view(R.id.description_expand).isShown && activity.playerBottomSheet.visibleAndExpanded
+        }
+        report("PASS full screen text, gestures, toolbar and system back, card position")
     }
 
     private fun checkCover(firstTrack: Boolean) {
@@ -249,6 +298,23 @@ class PlaybackProbe : Instrumentation() {
         }
         checkCover(true)
         report("PASS next, clear stale notes, previous")
+        click(R.id.description_toggle)
+        await("notes before external skip") { view(R.id.description_expand).isShown }
+        click(R.id.description_expand)
+        await("reading before external skip") { view(R.id.description_back).isShown }
+        ui { service.seekToNextMediaItem() }
+        await("skip while reading clears text") {
+            service.currentMediaItem?.mediaId == second && !view(R.id.description_panel).isShown &&
+                !activity.playerBottomSheet.fullPlayer.descriptionPanel.reading &&
+                (view(R.id.description_body) as TextView).text.isEmpty() &&
+                view(R.id.description_panel).parent === view(R.id.album_cover_frame)
+        }
+        click(R.id.sheet_previous_song)
+        await("return after external skip") {
+            service.currentMediaItem?.mediaId == first && view(R.id.description_toggle).isShown &&
+                !view(R.id.description_panel).isShown
+        }
+        report("PASS changing tracks during full screen reading")
     }
 
     private fun lyrics() {

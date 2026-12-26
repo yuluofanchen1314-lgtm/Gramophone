@@ -4,6 +4,8 @@
     <string name="song_local_covers">Prefer local song covers</string>
     <string name="song_local_covers_summary">Show a JPG, PNG or WebP matching the audio filename or song title in the player and mini player.</string>
     <string name="song_description">Song notes</string>
+    <string name="description_fullscreen">Full screen</string>
+    <string name="description_exit_fullscreen">Exit full screen</string>
     <string name="description_cover">Show album cover</string>
     <string name="description_enabled">Show song notes</string>
     <string name="description_enabled_summary">Tap the cover or book to read a matching TXT file. Tap the notes to return to the cover.</string>

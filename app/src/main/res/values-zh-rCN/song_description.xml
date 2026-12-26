@@ -4,6 +4,8 @@
     <string name="song_local_covers">优先使用本地单曲封面</string>
     <string name="song_local_covers_summary">在播放页和底部播放栏显示同目录下与音频文件或歌名同名的 JPG、PNG 或 WebP 图片。</string>
     <string name="song_description">歌曲简介</string>
+    <string name="description_fullscreen">全屏阅读</string>
+    <string name="description_exit_fullscreen">退出全屏阅读</string>
     <string name="description_cover">返回封面</string>
     <string name="description_enabled">显示歌曲简介</string>
     <string name="description_enabled_summary">自动读取歌曲同目录的简介 TXT。点封面或书本阅读，点简介返回封面。</string>
